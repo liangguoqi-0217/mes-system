@@ -18,7 +18,7 @@ const SamplingProcedure = {
   data: [
     {
       id:'SP001', code:'2001-SPC-01', name:'原辅料取样程序', factory:'2001',
-      type:'scheme', sampleQty:'', unit:'件',
+      type:'scheme', sampleQty:'', unit:'件', valuation:'auto-var',
       scheme:{
         code:'2001-SPH-01', name:'原辅料取样方案（√N+1）',
         basis:'《药品生产质量管理规范》取样原则',
@@ -45,28 +45,28 @@ const SamplingProcedure = {
     },
     {
       id:'SP002', code:'2001-SPC-02', name:'成品口服液取样程序', factory:'2001',
-      type:'fixed', sampleQty:'9', unit:'瓶', scheme:null,
+      type:'fixed', sampleQty:'9', unit:'瓶', scheme:null, valuation:'auto-attr',
       micRefs:[ { code:'2001-MIC-003', name:'外观' } ],
       status:'active', version:'V1', createdBy:'张工', createdDate:'2025-02-20',
       remark:'每批随机取 9 瓶：3 瓶全检、3 瓶留样、3 瓶仲裁备用（参照咳露口服液口径：留样量 = 全检量 2 倍）。'
     },
     {
       id:'SP003', code:'2001-SPC-03', name:'微生物限度取样程序', factory:'2001',
-      type:'fixed', sampleQty:'5', unit:'袋', scheme:null,
+      type:'fixed', sampleQty:'5', unit:'袋', scheme:null, valuation:'auto-attr',
       micRefs:[ { code:'2003-MIC-001', name:'微生物限度' } ],
       status:'active', version:'V1', createdBy:'李经理', createdDate:'2025-04-10',
       remark:'无菌区域取样由车间质量员按 SOP-202 执行，样袋单独密封转运至微生物实验室。'
     },
     {
       id:'SP004', code:'2002-SPC-01', name:'验证取样程序（混合均一性）', factory:'2002',
-      type:'full', sampleQty:'', unit:'袋', scheme:null,
+      type:'full', sampleQty:'', unit:'袋', scheme:null, valuation:'manual',
       micRefs:[],
       status:'active', version:'V1', createdBy:'王质检', createdDate:'2025-06-12',
       remark:'工艺验证/混合均一性批：一个请验单 N 袋样、每袋独立标签（内部批号 + 样品序号），逐袋取样、逐袋出结果；点位对应关系维护在验证方案中。对应 SAP 物理样品检验点模式。'
     },
     {
       id:'SP005', code:'2001-SPC-04', name:'破坏性检验取样程序', factory:'2001',
-      type:'fixed', sampleQty:'3', unit:'件', scheme:null,
+      type:'fixed', sampleQty:'3', unit:'件', scheme:null, valuation:'auto-var',
       micRefs:[],
       status:'disabled', version:'V1', createdBy:'张工', createdDate:'2025-01-15',
       remark:'硬度、崩解等破坏性项目：取 3 件合并检验，样本量按最小检验需求给定。已停用，仅保留历史引用。'
@@ -82,6 +82,14 @@ const SamplingProcedure = {
   statusMeta: {
     active:   { label:'启用', cls:'badge-green' },
     disabled: { label:'停用', cls:'badge-gray' }
+  },
+
+  // 评估模式（2026-12-04 补充，与 SAP 取样程序口径一致）：
+  // 结果录齐后按本模式自动评定并关闭特性；仅「手工评定」时结果录入才显示接受/拒绝选项
+  valuationMeta: {
+    'auto-attr': { label:'自动评定（属性）', cls:'badge-blue' },
+    'auto-var':  { label:'自动评定（变量）', cls:'badge-green' },
+    'manual':    { label:'手工评定',        cls:'badge-yellow' }
   },
 
   // ==================== 对外接口 ====================
@@ -166,11 +174,12 @@ const SamplingProcedure = {
       if (p.type === 'full') return '每袋取样（逐袋）';
       return `${esc(p.scheme ? p.scheme.name : '')}`;
     };
-    el.innerHTML = `<table class="data-table" style="min-width:1050px;">
+    el.innerHTML = `<table class="data-table" style="min-width:1200px;">
       <thead><tr>
         <th style="width:130px;">程序编号</th>
         <th style="width:200px;">程序名称</th>
         <th style="width:110px;">取样类型</th>
+        <th style="width:130px;">评估模式</th>
         <th style="width:220px;">方案 / 样本量</th>
         <th style="width:90px;">引用MIC</th>
         <th style="width:70px;">版本</th>
@@ -179,17 +188,19 @@ const SamplingProcedure = {
         <th style="width:70px;">操作</th>
       </tr></thead>
       <tbody>${list.length ? list.map(p => this.renderRow(p)).join('')
-        : '<tr><td colspan="9" class="empty-cell">暂无符合条件的取样程序</td></tr>'}</tbody>
+        : '<tr><td colspan="10" class="empty-cell">暂无符合条件的取样程序</td></tr>'}</tbody>
     </table>`;
   },
 
   renderRow(p) {
     const tm = this.typeMeta[p.type] || {};
     const sm = this.statusMeta[p.status] || {};
+    const vm = this.valuationMeta[p.valuation] || {};
     return `<tr>
       <td style="font-family:monospace;font-size:12px;">${esc(p.code)}</td>
       <td>${esc(p.name)}</td>
       <td><span class="badge ${tm.cls || 'badge-gray'}">${esc(tm.label || p.type)}</span></td>
+      <td><span class="badge ${vm.cls || 'badge-gray'} badge-sm">${esc(vm.label || p.valuation || '—')}</span></td>
       <td style="font-size:12px;">${this._planSummary(p)}</td>
       <td style="font-size:12px;">${(p.micRefs || []).length ? (p.micRefs.length + ' 个') : '—'}</td>
       <td style="font-size:12px;">${esc(p.version)}</td>
@@ -233,6 +244,9 @@ const SamplingProcedure = {
     // 抬头元信息：查看/新建都展示，位置一致（新建时留空）
     const statusOpts = ['active','disabled'].map(s =>
       `<option value="${s}" ${p && p.status === s ? 'selected' : (!p && s === 'active' ? 'selected' : '')}>${this.statusMeta[s].label}</option>`).join('');
+    // 评估模式：结果录齐后的评定方式（仅手工评定需人工点接受/拒绝）
+    const valOpts = Object.entries(this.valuationMeta).map(([k, m]) =>
+      `<option value="${k}" ${(p ? p.valuation : 'auto-var') === k ? 'selected' : ''}>${m.label}</option>`).join('');
 
     // 反向引用：两个模式同一位置展示
     const micChips = ((p && p.micRefs) || []).length
@@ -247,6 +261,8 @@ const SamplingProcedure = {
           <div class="form-group"><label>程序名称 <span class="req">*</span></label>
             <input type="text" id="spEName" value="${esc(v('name'))}" placeholder="如 原辅料取样程序"${dis}></div>
           <div class="form-group"><label>状态</label><select id="spEStatus"${dis}>${statusOpts}</select></div>
+          <div class="form-group"><label>评估模式 <span style="font-size:11px;color:var(--text-muted);font-weight:400;">（结果录齐后自动评定并关闭特性）</span></label>
+            <select id="spEValuation"${dis}>${valOpts}</select></div>
           <div class="form-group"><label>工厂 / 版本</label>
             <input type="text" value="${esc(v('factory'))} · ${esc(v('version'))}" disabled></div>
           <div class="form-group"><label>维护人 / 日期</label>
@@ -410,6 +426,7 @@ const SamplingProcedure = {
     const fields = {
       code, name, type,
       status: val('spEStatus') || 'active',
+      valuation: val('spEValuation') || 'auto-var',
       sampleQty: type === 'fixed' ? val('spEQty') : '',
       unit: val('spEUnit'),
       scheme,

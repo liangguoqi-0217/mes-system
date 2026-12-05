@@ -44,7 +44,9 @@ window.PersistenceService = (function() {
     // 预防性维护
     'pmPlanData', 'pmScheduleData', 'pmGenLogData',
     // 告警事件
-    'alertEventData'
+    'alertEventData',
+    // 质量模块（2026-12-04：对象路径注册，刷新不丢演示数据）
+    'InspectionBatch.batchData'
   ];
 
   // ---- 内部状态 ----
@@ -100,10 +102,33 @@ window.PersistenceService = (function() {
     _dirtyFlags = {};
   }
 
+  // 2026-12-04：支持「对象.属性」路径注册（如 InspectionBatch.batchData），
+  // 质量模块页面数据为页面对象属性，此前无法登记持久化，刷新即丢失
+  function _resolvePath(name) {
+    const parts = String(name).split('.');
+    let obj = window[parts[0]];
+    for (let i = 1; i < parts.length; i++) {
+      if (obj == null) return undefined;
+      obj = obj[parts[i]];
+    }
+    return obj;
+  }
+
+  function _resolveParent(name) {
+    const parts = String(name).split('.');
+    if (parts.length < 2) return null;
+    let obj = window[parts[0]];
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (obj == null) return null;
+      obj = obj[parts[i]];
+    }
+    return obj;
+  }
+
   /** 保存单个变量到 localStorage */
   function _saveOne(varName) {
     try {
-      const val = window[varName];
+      const val = varName.indexOf('.') > -1 ? _resolvePath(varName) : window[varName];
       if (val === undefined) return;
       const key = _storageKey(varName);
       const serialized = JSON.stringify(val);
@@ -167,10 +192,24 @@ window.PersistenceService = (function() {
         }
 
         const saved = JSON.parse(raw);
-        const current = window[varName];
+        const isPath = varName.indexOf('.') > -1;
+        const current = isPath ? _resolvePath(varName) : window[varName];
 
         if (current === undefined) {
           skippedCount++;
+          return;
+        }
+
+        // 对象路径（页面对象属性）：整体回写属性
+        if (isPath) {
+          const parent = _resolveParent(varName);
+          const leaf = varName.split('.').pop();
+          if (parent != null && (_isArrayLike(saved) || _isPlainObject(saved))) {
+            parent[leaf] = _deepClone(saved);
+            loadedCount++;
+          } else {
+            skippedCount++;
+          }
           return;
         }
 

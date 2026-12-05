@@ -11,6 +11,7 @@
 //   · 方案批准、偏差/OOS 调查、报告签发在纸质 / eQMS，本页只登记文号与单号，不做审批流；
 //   · 结果录入与使用决策复用「检验批管理」，到点取样生成 89 型手工检验批；
 //   · 稳定性样品不纳入 SAP 库存（与留样的 311/551 过账不同），只登记数量与位置；
+//     但样品出箱取样时生成 MES 出库凭证留痕（2026-12-04 决策，不做过账、只做凭证记录）；
 //   · 样品台账与位置管理页已于 2026-11-16 下线，本模块是位置树（SampleLocations）唯一消费方。
 const StabilityPlan = {
   _version: '2.0-20261106',
@@ -21,6 +22,7 @@ const StabilityPlan = {
   _ctx: {},
   _seeded: false,
   _lotSeq: 4200,
+  _outSeq: 3100,
 
   // ==================== 字典 ====================
 
@@ -950,7 +952,9 @@ const StabilityPlan = {
         <td style="font-size:11px;color:var(--text-muted);">${esc(winEnd)}</td>
         <td><span class="badge ${meta.badge} badge-sm">${esc(meta.name)}</span></td>
         <td style="font-size:12px;">${esc(r.p.date || '—')}</td>
-        <td style="font-family:monospace;font-size:12px;">${esc(r.p.batch || '—')}</td>
+        <td style="font-family:monospace;font-size:12px;">${r.p.batchId
+          ? `<a href="javascript:void(0)" style="color:#2563eb;" onclick="InspectionBatch.openDetail('${r.p.batchId}')" title="打开检验批详情">${esc(r.p.batch)}</a>`
+          : esc(r.p.batch || '—')}${r.p.outboundDoc ? '<br><span style="font-size:10px;color:var(--text-muted);">出库凭证 ' + esc(r.p.outboundDoc) + '</span>' : ''}</td>
         <td>${verdict}</td>
         <td style="font-size:11px;color:var(--text-muted);max-width:200px;">${esc(r.p.note || '')}</td>
         <td><div class="table-actions">${acts}</div></td>
@@ -983,7 +987,12 @@ const StabilityPlan = {
         btns.push(act('跳过', 'btn-secondary', `StabilityPlan.openSkip('${s.id}','${c.code}',${p.month})`,
           locked ? '研究未立项或该条件未启动，不能跳过时间点' : ''));
       } else if (st === 'TESTING') {
-        btns.push(act('录入结论', 'btn-primary', `StabilityPlan.openResult('${s.id}','${c.code}',${p.month})`, ''));
+        // 2026-12-04（Claude 评审）：结果与结论统一在检验批办理，研究侧不再单独录结论
+        if (p.batchId) {
+          btns.push(`<button class="btn btn-primary btn-sm" onclick="InspectionBatch.openDetail('${p.batchId}')" title="打开检验批：录入结果 / 执行使用决策，决策后自动回写本时间点">检验批办理</button>`);
+        } else {
+          btns.push(act('录入结论', 'btn-primary', `StabilityPlan.openResult('${s.id}','${c.code}',${p.month})`, ''));
+        }
       }
     } else {
       btns.push(`<button class="btn btn-blue btn-sm" onclick="StabilityPlan.openPointView('${s.id}','${c.code}',${p.month})">查看</button>`);
@@ -1011,8 +1020,10 @@ const StabilityPlan = {
 
   _resultRows(s) {
     const SD = typeof StabilityData !== 'undefined' ? StabilityData : null;
-    if (!SD || !SD.resultData) return [];
-    return SD.resultData.filter(r => r.studyNo === s.no);
+    if (!SD) return [];
+    // 2026-12-04（Claude 评审）：使用合并数据源——历史写死数据 + 检验批决策回写的真实结果
+    const merged = SD.getMergedResults ? SD.getMergedResults() : (SD.resultData || []);
+    return merged.filter(r => r.studyNo === s.no);
   },
 
   _trendItemMeta() {
@@ -1387,12 +1398,85 @@ const StabilityPlan = {
     hit.point.sampledDate = date;
     hit.point.date = date;
     hit.point.batch = String(100000014400 + this._lotSeq++);
+    // 出库凭证（2026-12-04 决策）：样品出箱必须有出库凭证留痕；稳定性样品不在 SAP 库存账内，
+    // 该凭证为 MES 自建记录（真系统是否需同步 SAP 过账待 SAP 顾问确认）
+    hit.point.outboundDoc = '4900401' + String(this._outSeq++);
     if (sm) sm.used += qty;
-    this._log(hit.study, '取样出箱', this.condName(this._ctx.cond) + ' ' + this._ctx.month + ' 月点，生成检验批 ' + hit.point.batch);
+
+    // 2026-12-04（Claude 评审）：取样真正生成检验批，落在检验批管理统一办理；
+    // 研究侧只记录批号与状态，结果与结论都在检验批上完成并回写
+    if (window.InspectionBatch) {
+      const plantName = (this.plantOptions.find(x => x.code === hit.study.plant) || {}).name || hit.study.plant;
+      const nowStr = new Date().toISOString().replace('T',' ').slice(0,19);
+      const nb = {
+        id: 'B' + String(Date.now()),
+        batchNo: hit.point.batch,
+        inspectType: '89', sourceDocType: 'NONE', sourceDocNo: '',
+        source: 'stability',
+        studyId: hit.study.id, studyNo: hit.study.no,
+        studyCond: this._ctx.cond, studyCondName: this.condName(this._ctx.cond),
+        studyMonth: this._ctx.month,
+        materialCode: hit.study.materialCode, materialName: hit.study.materialName,
+        sapBatch: hit.study.batchNo || '', supplierBatch: '',
+        quantity: qty.toFixed(3), unit: hit.study.unit || 'EA',
+        plant: hit.study.plant, plantName: plantName,
+        planNo: '', purposeCode: 'QC-04', purposeName: '稳定性考察',
+        status: 'CRTD', statusName: '已创建',
+        createTime: nowStr, createBy: by, updateTime: nowStr
+      };
+      InspectionBatch.batchData.unshift(nb);
+      hit.point.batchId = nb.id;
+      this._log(hit.study, '生成检验批', '检验批 ' + nb.batchNo + ' 已创建（' + this.condName(this._ctx.cond) + ' ' + this._ctx.month + ' 月点），请到检验批管理办理取样确认/结果录入/使用决策');
+    }
+
+    this._log(hit.study, '取样出箱', this.condName(this._ctx.cond) + ' ' + this._ctx.month + ' 月点，出库凭证 ' + hit.point.outboundDoc + '，生成检验批 ' + hit.point.batch);
     closeModal();
     this.openDetail(hit.study.id);
     this.renderTable();
-    toast('已取样，生成 89 型检验批 ' + hit.point.batch);
+    toast('已取样 · 出库凭证 ' + hit.point.outboundDoc + ' · 已生成检验批 ' + hit.point.batch + '（到检验批管理继续办理）');
+  },
+
+  // 2026-12-04（Claude 评审）：检验批使用决策后自动回写时间点结论；
+  // A 类决策 → PASS，R 类决策 → OOS（OOT 趋势判断属报表算法，后续迭代）
+  writeBackFromBatch(b) {
+    const study = this.find(b.studyId) || (this.studies || []).find(s => s.no === b.studyNo);
+    if (!study) return;
+    const cond = (study.conds || []).find(c => c.code === b.studyCond);
+    if (!cond) return;
+    const point = (cond.points || []).find(p => p.month === Number(b.studyMonth));
+    if (!point) return;
+    const failed = String(b.decision || '').indexOf('R') === 0;
+    point.verdict = failed ? 'OOS' : 'PASS';
+    point.note = '使用决策 ' + (b.decision || '') + '（' + (b.decisionDesc || '') + '）自动回写 · ' + (b.decisionTime || '');
+    this._log(study, '结论回写', this.condName(b.studyCond) + ' ' + b.studyMonth + ' 月点：检验批 ' + b.batchNo + ' 使用决策 ' + b.decision + '，结论 ' + point.verdict);
+  },
+
+  // 检验批上已决策的时间点 → 转为趋势结果行（与写死的历史数据合并展示）
+  getRealResultRows() {
+    const rows = [];
+    const IB = window.InspectionBatch;
+    if (!IB) return rows;
+    (IB.batchData || []).forEach(b => {
+      if (!IB._isStabilityBatch || !IB._isStabilityBatch(b)) return;
+      if (b.status !== 'DEC' && b.status !== 'CLSD') return;
+      const month = Number(b.studyMonth);
+      if (isNaN(month)) return;
+      const pick = kw => {
+        const r = (b.inspectionResults || []).find(x => (x.micName || '').indexOf(kw) > -1);
+        return r ? r.value : '';
+      };
+      const verdict = String(b.decision || '').indexOf('R') === 0 ? 'OOS' : 'PASS';
+      rows.push({
+        id: 'REAL-' + b.id, real: true,
+        studyNo: b.studyNo, cond: b.studyCond, point: month,
+        planDate: b.postDate || b.createTime || '', actualDate: b.postDate || (b.createTime || '').slice(0,10),
+        inspBatch: b.batchNo,
+        assay: pick('含量'), related: pick('有关'), moisture: pick('水分'), dissolve: pick('溶出'),
+        verdict: verdict,
+        note: '检验批 ' + b.batchNo + ' 使用决策 ' + (b.decision || '') + ' 自动回写'
+      });
+    });
+    return rows;
   },
 
   openResult(studyId, condCode, month) {

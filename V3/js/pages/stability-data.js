@@ -8,8 +8,8 @@
 //
 // 三个页签：样品位置 / 结果与趋势 / 报告
 const StabilityData = {
-  _version: '1.0-20261023',
-  activeTab: 'chamber', // chamber | trend | report
+  _version: '1.1-20261204',
+  activeTab: 'trend', // chamber | trend | report（2026-12-04 拆分：箱台账独立成页，本页默认趋势）
   page: 1, pageSize: 10,
   filtered: [],
   moreOpen: false,
@@ -94,8 +94,19 @@ const StabilityData = {
     { id: 'R17', studyNo: 'STB-25902', cond: 'LT', point: 24, planDate: '2025-06-15', actualDate: '2025-06-16', inspBatch: '100000011906', assay: '98.6', related: '0.42', moisture: '2.5', dissolve: '', verdict: 'PASS', note: '全时间点合格，报告用于注册申报' }
   ],
 
-  // ==================== 报告 ====================
+  // 2026-12-04（Claude 评审）：合并数据源 = 历史演示数据 + 检验批决策回写的真实结果；
+  // 同一（研究×条件×时间点）以真实回写为准
+  getMergedResults() {
+    const real = (window.StabilityPlan && StabilityPlan.getRealResultRows) ? StabilityPlan.getRealResultRows() : [];
+    if (!real.length) return StabilityData.resultData;
+    const realKey = r => r.studyNo + '|' + r.cond + '|' + r.point;
+    const realMap = {};
+    real.forEach(r => { realMap[realKey(r)] = r; });
+    const base = StabilityData.resultData.filter(r => !realMap[realKey(r)]);
+    return base.concat(real);
+  },
 
+  // ==================== 报告 ====================
   reportData: [
     { id: 'RP01', no: 'SR-2026-020', type: 'ABN', studyNo: 'STB-26004', title: '丹红注射液长期 6 月有关物质 OOS 评估报告',
       period: '2026-09 ~ 2026-10', status: 'DRAFT', by: '质量部 赵工', time: '2026-10-15',
@@ -119,26 +130,35 @@ const StabilityData = {
 
   render() {
     this.page = 1;
+    // 2026-12-04 拆分：箱台账独立页面复用本骨架，标题与页签随上下文切换
+    // 'once' 标记由 StabilityBoxes.render 设置，用后即清，避免路由切换后残留
+    const isBoxPage = this._boxPageMode === true;
+    this._boxPageMode = false;
+    const title = isBoxPage ? '稳定性箱台账' : '趋势与报告';
+    const subtitle = isBoxPage
+      ? '稳定性箱 · 样品位置 · 出入箱流水'
+      : '多时间点结果汇总与 OOT 趋势 · 阶段与年度报告（检验批决策结论自动回写）';
     return `
       <div style="display:flex;flex-direction:column;height:calc(100vh - 56px);width:100%;overflow:hidden;">
         <div style="background:linear-gradient(135deg,var(--primary),var(--primary-light));color:white;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
           <div>
-            <div style="font-size:18px;font-weight:700;">稳定性数据与报告</div>
-            <div style="font-size:13px;opacity:0.85;">样品位置 · 多时间点结果汇总与 OOT 趋势 · 阶段与年度报告</div>
+            <div style="font-size:18px;font-weight:700;">${title}</div>
+            <div style="font-size:13px;opacity:0.85;">${subtitle}</div>
           </div>
           <div style="display:flex;gap:10px;">
+            ${isBoxPage ? '' : `
             <button class="btn btn-sm" style="background:#fff;color:var(--primary);border:1px solid #fff;font-weight:600;"
               onclick="StabilityData.openTrend()">📈 趋势图</button>
             <button class="btn btn-sm" style="background:#fff;color:var(--primary);border:1px solid #fff;font-weight:600;"
-              onclick="StabilityData.openReportCreate()">+ 生成报告</button>
+              onclick="StabilityData.openReportCreate()">+ 生成报告</button>`}
           </div>
         </div>
 
+        ${isBoxPage ? '' : `
         <div class="tabs" style="margin:0;padding:0 24px;background:white;border-bottom:1px solid var(--border);flex-shrink:0;">
-          <div class="tab ${this.activeTab === 'chamber' ? 'active' : ''}" onclick="StabilityData.switchTab('chamber')">样品位置</div>
           <div class="tab ${this.activeTab === 'trend' ? 'active' : ''}" onclick="StabilityData.switchTab('trend')">结果与趋势</div>
           <div class="tab ${this.activeTab === 'report' ? 'active' : ''}" onclick="StabilityData.switchTab('report')">报告</div>
-        </div>
+        </div>`}
 
         <div id="sdFilterBar" style="flex-shrink:0;"></div>
         <div class="table-wrapper" id="sdTableWrapper" style="flex:1;overflow:auto;width:100%;min-width:0;"></div>
@@ -379,7 +399,7 @@ const StabilityData = {
     const verdict = this._val('sdVerdict');
     const kw = this._val('sdKeyword').toLowerCase();
 
-    this.filtered = this.resultData.filter(r => {
+    this.filtered = this.getMergedResults().filter(r => {
       if (cond && r.cond !== cond) return false;
       if (verdict && r.verdict !== verdict) return false;
       if (kw && (r.studyNo + ' ' + r.inspBatch).toLowerCase().indexOf(kw) === -1) return false;
@@ -429,7 +449,7 @@ const StabilityData = {
 
   // 趋势图弹窗（SVG 折线 + 规格限）
   openTrend() {
-    const studyNos = [...new Set(this.resultData.map(r => r.studyNo))];
+    const studyNos = [...new Set(this.getMergedResults().map(r => r.studyNo))];
     const studyOpts = studyNos.map(s => `<option value="${s}">${s}</option>`).join('');
     const itemOpts = Object.keys(this.itemMeta)
       .map(k => `<option value="${k}">${this.itemMeta[k].name}</option>`).join('');
@@ -458,7 +478,7 @@ const StabilityData = {
   drawTrend() {
     const box = document.getElementById('sdTrendBox');
     if (!box) return;
-    const studyNo = this._val('sdTrStudy') || this.resultData[0].studyNo;
+    const studyNo = this._val('sdTrStudy') || this.getMergedResults()[0].studyNo;
     const itemKey = this._val('sdTrItem') || 'related';
     const view = this._val('sdTrView') || 'batch';
     const cond = this._val('sdTrCond') || 'LT';
@@ -493,7 +513,7 @@ const StabilityData = {
 
   _trendSvg(studyNo, cond, itemKey) {
     const meta = this.itemMeta[itemKey];
-    const rows = this.resultData
+    const rows = this.getMergedResults()
       .filter(r => r.studyNo === studyNo && r.cond === cond && r[itemKey] !== '' && r[itemKey] != null)
       .sort((a, b) => a.point - b.point);
     if (!rows.length) {
@@ -631,7 +651,7 @@ const StabilityData = {
   },
 
   _singleReportBody(r) {
-    const rows = r.studyNo !== '—' ? this.resultData.filter(x => x.studyNo === r.studyNo) : [];
+    const rows = r.studyNo !== '—' ? this.getMergedResults().filter(x => x.studyNo === r.studyNo) : [];
     if (!rows.length) return '';
     return `<div style="margin-top:18px;font-weight:700;">关联数据（${esc(r.studyNo)}）</div>
       <table class="data-table" style="margin-top:8px;">
@@ -700,7 +720,7 @@ const StabilityData = {
   openReportCreate() {
     const typeOpts = Object.keys(this.reportTypeMeta)
       .map(k => `<option value="${k}">${this.reportTypeMeta[k].name}</option>`).join('');
-    const studyOpts = [...new Set(this.resultData.map(r => r.studyNo))]
+    const studyOpts = [...new Set(this.getMergedResults().map(r => r.studyNo))]
       .map(s => `<option value="${s}">${s}</option>`).join('');
     const itemOpts = Object.keys(this.itemMeta)
       .map(k => `<option value="${k}" ${k === 'related' ? 'selected' : ''}>${this.itemMeta[k].name}</option>`).join('');
@@ -917,3 +937,19 @@ if (window.QueryVariant) {
     onApply: function () { StabilityData.search(); }
   });
 }
+
+// ==================== 稳定性箱台账（独立页面） ====================
+// 2026-12-04（Claude 评审）：样品位置/箱台账从「趋势与报告」拆出独立成页，
+// 复用 StabilityData 的箱与样品台账渲染，避免两套代码
+const StabilityBoxes = {
+  page: 1, pageSize: 10, filtered: [],
+  render() {
+    StabilityData.activeTab = 'chamber';
+    StabilityData._boxPageMode = true;
+    StabilityData.page = 1;
+    return StabilityData.render();
+  },
+  init() {
+    StabilityData.init();
+  }
+};

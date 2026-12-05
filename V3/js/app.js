@@ -37,16 +37,25 @@ function getFLTypeText(t) {
 }
 
 // Modal
+// 2026-12-04 修复：原实现用 action.toString() 把函数序列化进 onclick 字符串，
+// 闭包捕获的局部变量（batchId 等）在点击时会丢失导致 ReferenceError。
+// 现改为渲染后用 addEventListener 直接绑定函数引用；同时点弹窗外部不再关闭，
+// 防止录入结果时误触背景丢失数据（只能通过右上角 × 或底部按钮关闭）。
+let _modalActions = [];
 function showModal(title, bodyHtml, footerBtns, cls) {
   const backdrop = document.getElementById('modalBackdrop');
   const btns = footerBtns || [{ text:'关闭',cls:'btn-secondary',action:closeModal }];
+  _modalActions = btns.map(b => b.action);
   backdrop.innerHTML = `<div class="modal ${cls||''}" onclick="event.stopPropagation()">
     <div class="modal-header"><h2 class="modal-title">${title}</h2><button class="modal-close" onclick="closeModal()">×</button></div>
     <div class="modal-body">${bodyHtml}</div>
-    <div class="modal-footer">${btns.map(b => `<button class="btn ${b.cls||'btn-secondary'}" onclick="(${b.action.toString()})()">${b.text}</button>`).join('')}</div>
+    <div class="modal-footer">${btns.map((b,i) => `<button class="btn ${b.cls||'btn-secondary'}" data-modal-btn="${i}">${b.text}</button>`).join('')}</div>
   </div>`;
+  backdrop.querySelectorAll('[data-modal-btn]').forEach(el => {
+    const fn = _modalActions[Number(el.dataset.modalBtn)];
+    if (typeof fn === 'function') el.addEventListener('click', fn);
+  });
   backdrop.classList.remove('hidden');
-  backdrop.addEventListener('click', closeModal);
 }
 function closeModal() {
   document.getElementById('modalBackdrop').classList.add('hidden');

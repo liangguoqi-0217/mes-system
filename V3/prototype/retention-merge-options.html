@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='UTF-8'>
+<title>留样记录与观察 · 合并方案对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-size:13px}
+.topbar{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 24px;display:flex;align-items:center;gap:14px}
+.topbar .title{font-size:15px;font-weight:600}
+.topbar .crumb{font-size:12px;color:#9ca3af}
+.topbar .spacer{flex:1}
+.switch{display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden}
+.switch button{border:0;border-right:1px solid #e5e7eb;background:#fff;color:#374151;padding:7px 14px;font-size:12px;cursor:pointer}
+.switch button:last-child{border-right:0}
+.switch button.on{background:#1E3A5F;color:#fff}
+.wrap{padding:18px 24px 40px;max-width:1700px;margin:0 auto}
+.intro{border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;color:#6b7280;line-height:1.8}
+.intro b{color:#1f2937}
+.panel{background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}
+.phead{padding:14px 18px;border-bottom:1px solid #eef0f2}
+.phead h2{margin:0 0 4px;font-size:15px;font-weight:600}
+.phead p{margin:0;font-size:12px;color:#9ca3af}
+.filterbar{padding:12px 18px;border-bottom:1px solid #eef0f2;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fg{display:flex;align-items:center;gap:6px}
+.filterbar label{font-size:12px;color:#6b7280}
+select,input{border:1px solid #d1d5db;border-radius:4px;padding:5px 8px;font-size:12px;color:#374151;background:#fff;outline:none}
+input{width:180px}
+.btn{border:1px solid #d1d5db;background:#fff;color:#374151;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:#1E3A5F;color:#fff;border-color:#1E3A5F}
+.btn.ghost{background:#f8fafc}
+.statbar{padding:10px 18px;background:#f8fafc;border-bottom:1px solid #eef0f2;display:flex;align-items:center;gap:22px;font-size:12px;color:#6b7280}
+.statbar b{color:#1E3A5F;font-size:14px;margin-left:4px}
+.statbar .right{margin-left:auto;color:#9ca3af}
+.seg{display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden}
+.seg button{border:0;border-right:1px solid #e5e7eb;background:#fff;color:#374151;padding:7px 15px;font-size:12px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#1E3A5F;color:#fff}
+.seg button .n{opacity:.7;margin-left:4px;font-size:11px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1680px}
+th{background:#f8fafc;color:#6b7280;font-size:11.5px;font-weight:600;text-align:left;padding:9px 10px;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #f1f2f4;font-size:12px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fafbfc}
+.mono{font-family:Consolas,Monaco,monospace}
+.id{color:#2563eb;font-weight:600}
+.muted{color:#9ca3af}
+.badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;background:#f3f4f6;color:#4b5563}
+.badge.due{background:#eef2f7;color:#1E3A5F}
+.badge.overdue{background:#f3f4f6;color:#9a3412}
+.acts{display:flex;gap:6px}
+.pfoot{padding:10px 18px;border-top:1px solid #eef0f2;display:flex;align-items:center;gap:12px;font-size:12px;color:#6b7280}
+.pfoot .spacer{flex:1}
+.pg{border:1px solid #d1d5db;background:#fff;border-radius:4px;padding:3px 9px;font-size:12px;cursor:pointer}
+.note{margin-top:14px;border:1px solid #e5e7eb;border-left:3px solid #1E3A5F;background:#fff;border-radius:6px;padding:12px 16px;font-size:12px;color:#4b5563;line-height:1.8}
+.note b{color:#1f2937}
+.note ul{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class='topbar'>
+  <span class='title'>留样记录与观察 · 合并方案对比</span><span class='crumb'>质量管理 / 留样管理</span><span class='spacer'></span>
+  <div class='switch'>
+    <button id='swB' class='on' onclick="show('B')">方案 B · 合成一张表</button>
+    <button id='swD' onclick="show('D')">方案 D · 单表 + 筛选按钮</button>
+  </div>
+</div>
+<div class='wrap'>
+  <div class='intro' id='introB'><b>方案 B — 合成一张表：</b>取消「留样记录 / 观察任务」两个标签，只留一张主表；观察所需信息（下次观察、观察进度、逾期标记）和动作（观察、填写正常、销毁）全部内联在同一行完成。顶部保留统计条与传统筛选框。<br>适合：希望一个界面办完所有事，不想在视图之间来回切换。</div>
+  <div class='intro' id='introD' style='display:none'><b>方案 D — 单表加筛选按钮：</b>只有一张表，表格上方用一组快捷按钮切换数据子集（全部 / 待观察 / 已超期）。表头结构不随切换改变，工厂、关键字、导出等筛选条件照常保留。<br>适合：日常先处理待办、偶尔看全量，习惯"先筛后办"的操作方式。</div>
+
+  <div class='panel' id='viewB'>
+    <div class='phead'><h2>留样记录与观察</h2><p>检验批 311 过账自动生成 · 观察 / 销毁均在本表行内办理 · GMP 225 条</p></div>
+    <div class='filterbar'>
+      <div class='fg'><label>工厂</label><select><option>全部</option><option>1000 上海工厂</option><option>2001 苏州工厂</option><option>2002 北京工厂</option></select></div>
+      <div class='fg'><label>状态</label><select><option>全部</option><option>在库</option><option>已到期</option><option>已销毁</option></select></div>
+      <div class='fg'><label>关键字</label><input placeholder='留样编号 / 物料 / 批号'></div>
+      <span style='flex:1'></span><button class='btn ghost'>重置</button><button class='btn'>导出</button><button class='btn primary'>查询</button>
+    </div>
+    <div class='statbar'><span>在库 <b>6</b></span><span>本月应观察 <b>3</b></span><span>已逾期 <b>2</b></span><span class='right'>一张表完成全部办理，无需切换视图</span></div>
+    <div class='tablewrap'><table id='tblB'></table></div>
+    <div class='pfoot'><span>共 8 条</span><span class='spacer'></span><button class='pg'>‹</button><button class='pg'>›</button></div>
+  </div>
+
+  <div class='panel' id='viewD' style='display:none'>
+    <div class='phead'><h2>留样记录与观察</h2><p>检验批 311 过账自动生成 · 按规则频次观察 · 异常升级质量通知单 · 到期销毁（GMP 225 条）</p></div>
+    <div class='filterbar'>
+      <div class='seg'>
+        <button class='on' onclick="seg(this,'all')">全部<span class='n'>8</span></button>
+        <button onclick="seg(this,'due')">待观察<span class='n'>3</span></button>
+        <button onclick="seg(this,'over')">已超期<span class='n'>2</span></button>
+      </div>
+      <span style='width:1px;height:20px;background:#e5e7eb'></span>
+      <div class='fg'><label>工厂</label><select><option>全部</option><option>1000 上海工厂</option><option>2001 苏州工厂</option><option>2002 北京工厂</option></select></div>
+      <div class='fg'><label>关键字</label><input placeholder='留样编号 / 物料 / 批号'></div>
+      <span style='flex:1'></span><button class='btn ghost'>重置</button><button class='btn'>导出</button><button class='btn primary'>查询</button>
+    </div>
+    <div class='tablewrap'><table id='tblD'></table></div>
+    <div class='pfoot'><span id='cntD'>共 8 条</span><span class='spacer'></span><button class='pg'>‹</button><button class='pg'>›</button></div>
+  </div>
+
+  <div class='note' id='noteB'><b>方案 B 的取舍</b><ul><li>优点：信息最全，观察和销毁不用切视图；存量数据和操作口径不变。</li><li>代价：约 13 列，窄屏需要横向滚动，表格比现在更宽。</li></ul></div>
+  <div class='note' id='noteD' style='display:none'><b>方案 D 的取舍</b><ul><li>优点：结构最简洁，沿用现有表格列；待办一键筛出，日常操作路径短。</li><li>代价：观察动作仍在行内完成；「已超期」是按日期派生的筛选口径，与现有 tab 的过滤逻辑基本一致。</li></ul></div>
+</div>
+
+<script>
+const ROWS = [
+  {id:'RS-2026-00031',plant:'2001 苏州',code:'MAT-10005',name:'布洛芬原料药',batch:'B-260301',qty:'5.000',unit:'KG',loc:'2001-RYL-01 留样库',date:'2026-03-01',exp:'2027-03-01',next:'2026-12-15',obs:'1 / 3 次',status:'在库'},
+  {id:'RS-2026-00027',plant:'2001 苏州',code:'MAT-10008',name:'阿莫西林胶囊',batch:'B-260226',qty:'3.000',unit:'KG',loc:'2001-RYL-01 留样库',date:'2026-02-26',exp:'2027-02-26',next:'2026-12-08',obs:'2 / 3 次',status:'在库'},
+  {id:'RS-2026-00022',plant:'1000 上海',code:'MAT-10002',name:'对乙酰氨基酚',batch:'B-260210',qty:'2.000',unit:'KG',loc:'1000-RYL-01 留样库',date:'2026-02-10',exp:'2027-02-10',next:'2027-02-10',obs:'0 / 3 次',status:'在库'},
+  {id:'RS-2026-00018',plant:'2002 北京',code:'MAT-20011',name:'注射用水',batch:'B-260118',qty:'1.000',unit:'L',loc:'2002-LY-01 阴凉留样柜',date:'2026-01-18',exp:'2026-07-18',next:'—',obs:'0 / 1 次',status:'已到期'},
+  {id:'RS-2026-00015',plant:'2001 苏州',code:'MAT-10005',name:'布洛芬原料药',batch:'B-260112',qty:'5.000',unit:'KG',loc:'2001-RYL-01 留样库',date:'2026-01-12',exp:'2027-01-12',next:'2026-11-20',obs:'3 / 3 次',status:'在库'},
+  {id:'RS-2026-00011',plant:'1000 上海',code:'MAT-10009',name:'乳糖',batch:'B-260105',qty:'4.000',unit:'KG',loc:'1000-RYL-01 留样库',date:'2026-01-05',exp:'2027-01-05',next:'2026-12-28',obs:'1 / 3 次',status:'在库'},
+  {id:'RS-2026-00007',plant:'2001 苏州',code:'MAT-10003',name:'微晶纤维素',batch:'B-251220',qty:'2.500',unit:'KG',loc:'2001-RYL-01 留样库',date:'2025-12-20',exp:'2026-12-20',next:'—',obs:'2 / 2 次',status:'已销毁'},
+  {id:'RS-2026-00004',plant:'2002 北京',code:'MAT-20008',name:'氯化钠注射液',batch:'B-251205',qty:'6.000',unit:'L',loc:'2002-LY-01 阴凉留样柜',date:'2025-12-05',exp:'2026-12-05',next:'2026-12-01',obs:'2 / 3 次',status:'在库'}
+];
+const TODAY='2026-12-04', EOM='2026-12-31';
+const due=r=>r.status==='在库'&&r.next!=='—'&&r.next<=EOM;
+const over=r=>r.status==='在库'&&r.next!=='—'&&r.next<TODAY;
+const HEAD=`<thead><tr><th>留样编号</th><th>工厂</th><th>物料编码</th><th>物料名称</th><th>SAP批次</th><th>留样量</th><th>移入库存地点（留样库位）</th><th>留样日期</th><th>到期日</th><th>下次观察</th><th>观察进度</th><th>状态</th><th>操作</th></tr></thead>`;
+function row(r){
+  const od=over(r), du=due(r);
+  const nx=r.next==='—'?'<span class=muted>—</span>':r.next+(od?' <span class=badge overdue>已逾期</span>':du?' <span class=badge due>待观察</span>':'');
+  const ac=r.status==='在库'?`<button class='btn primary'>观察</button><button class='btn'>填写正常</button><button class='btn'>销毁</button><button class='btn'>查看</button>`:`<button class='btn'>查看</button>`;
+  return `<tr><td class='mono id'>${r.id}</td><td>${r.plant}</td><td class=mono>${r.code}</td><td>${r.name}</td><td class='mono muted'>${r.batch}</td><td>${r.qty} ${r.unit}</td><td>${r.loc}</td><td>${r.date}</td><td>${r.exp}</td><td>${nx}</td><td>${r.obs}</td><td><span class=badge>${r.status}</span></td><td><div class=acts>${ac}</div></td></tr>`;
+}
+function render(id, mode){
+  let list=ROWS;
+  if(mode==='due') list=ROWS.filter(due);
+  if(mode==='over') list=ROWS.filter(over);
+  document.getElementById(id).innerHTML=HEAD+'<tbody>'+list.map(row).join('')+'</tbody>';
+  if(id==='tblD') document.getElementById('cntD').textContent='共 '+list.length+' 条';
+}
+function show(k){
+  const b=k==='B';
+  ['swB','swD'].forEach((x,i)=>document.getElementById(x).className=(b===(i===0)?'on':''));
+  ['introB','viewB','noteB'].forEach(x=>document.getElementById(x).style.display=b?'':'none');
+  ['introD','viewD','noteD'].forEach(x=>document.getElementById(x).style.display=b?'none':'');
+}
+function seg(el, mode){
+  const box=el.parentNode;
+  Array.from(box.children).forEach(x=>x.className=x===el?'on':'');
+  render('tblD', mode);
+}
+render('tblB'); render('tblD');
+</script>
+</body>
+</html>

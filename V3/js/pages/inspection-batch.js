@@ -7,34 +7,39 @@
 //      MES 调用 SAP「申请检验批」接口 → SAP 校验数据并返回检验批号 → MES 落库
 //    · 与 SAP 之间只有这一个创建接口，不存在定时抓取/同步任务（页签已删除）
 //    · 检验结果实时回传 SAP；取样 331/311 过账不变
+// ✨ v3.2 - 2026-12-04:
+//    · 终态批（已关闭/已取消）禁止取样，行按钮改为「复测」→ 引导新建 89 手工批（SAP 决策后结果不可改）
+//    · 311 过账成功自动生成留样记录（QmStore，留样最小闭环）
+//    · 使用决策仅作记录，不与库存挂钩（不触发库存过账、不回写 SAP）；清理文件头重复的 statusFlow 定义
 const InspectionBatch = {
-  _version: '3.1-20261116',
+  _version: '3.3-20261204',
   page: 1, pageSize: 10,
   filtered: [],
 
-  // ==================== 检验批状态机 ====================
-  // 主线：CRTD 已创建 → SAMP 取样中 → INSP 检验中 → DONE 检验完成 → DEC 已决策 → CLSD 已关闭
-  // 旁路：非终态均可 → CANC 已取消（如 SAP 凭证冲销）
-  // next/nextLabel 决定详情页底部该出现哪个推进按钮；终态为 null 则不再出现按钮
-  statusFlow: [
-    { code:'CRTD', name:'已创建',   badge:'badge-blue',   desc:'SAP 生成或 MES 手工创建后落地，尚未取样，可暂存草稿',   next:'SAMP', nextLabel:'提交检验' },
-    { code:'SAMP', name:'取样中',   badge:'badge-yellow', desc:'已提交检验，按取样方案取样，样品待送实验室',           next:'INSP', nextLabel:'送检并开始录入' },
-    { code:'INSP', name:'检验中',   badge:'badge-purple', desc:'样品已接收，检验特性逐项检测与录入中',                 next:'DONE', nextLabel:'完成检验' },
-    { code:'DONE', name:'检验完成', badge:'badge-green',  desc:'全部检验特性已录入并自动判定，等待 QA 使用决策',       next:'DEC',  nextLabel:'使用决策' },
-    { code:'DEC',  name:'已决策',   badge:'badge-blue',   desc:'QA 已作出使用决策，待库存过账后关闭',                 next:'CLSD', nextLabel:'关闭检验批' },
-    { code:'CLSD', name:'已关闭',   badge:'badge-gray',   desc:'检验批已关闭归档，数据只读不可修改',                   next:null,   nextLabel:'' },
-    { code:'CANC', name:'已取消',   badge:'badge-red',    desc:'检验批已取消（如 SAP 凭证冲销），不再执行',            next:null,   nextLabel:'' }
-  ],
-
-  getStatusMeta(code) {
-    return this.statusFlow.find(s => s.code === code)
-      || { code: code, name: code, badge: 'badge-gray', desc: '—', next: null, nextLabel: '' };
+  // 是否稳定性来源检验批（用于列表"关联研究"列展示与研究跳转）
+  _isStabilityBatch(b) {
+    return b.source === 'stability' || b.purposeCode === 'QC-04' || !!b.studyNo;
   },
+
+  // ==================== 检验批状态机 ====================
+  // 唯一定义见下方 statusFlow（约 :160 起）——此前此处存在第二套不一致的 statusMeta，已清理（2026-12-04）
 
   // 是否为终态（终态不出现推进按钮）
   _isFinalStatus(code) {
     const m = this.getStatusMeta(code);
     return !m.next;
+  },
+
+  // 检验工序是否全部出结果（2026-12-04：INSP→DONE 前置校验与 submitResult 共用）
+  _allInspOpsDone(b) {
+    if (b.opResultsMap && Object.keys(b.opResultsMap).length) {
+      const plan = this._resolvePlan(b);
+      const inspOps = (plan && plan.operations) ? plan.operations.filter(o => o.opType === 'inspection') : [];
+      if (inspOps.length > 0) {
+        return inspOps.every(o => b.opResultsMap[o.opNum] && b.opResultsMap[o.opNum].length);
+      }
+    }
+    return !!(b.inspectionResults && b.inspectionResults.length > 0);
   },
 
   // ==================== 检验类型 ====================
@@ -129,7 +134,68 @@ const InspectionBatch = {
     { id:'B010', batchNo:'100000012310', inspectType:'08', sourceDocType:'NONE', sourceDocNo:'', materialCode:'MAT-10005', materialName:'布洛芬原料药', sapBatch:'SAP-BT-20261001', supplierBatch:'BT2026J20', quantity:'200.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-19 00:00:00', createBy:'复检JOB', updateTime:'2026-10-19 00:00:00', },
     { id:'B011', batchNo:'100000012311', inspectType:'04', sourceDocType:'MAT_DOC', sourceDocNo:'4900000501', materialCode:'MAT-30001', materialName:'中转辅料-白砂糖', sapBatch:'SAP-BT-20261015', supplierBatch:'', quantity:'500.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-003', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-18 10:00:00', createBy:'张工', updateTime:'2026-10-18 10:00:00', },
     { id:'B012', batchNo:'100000012312', inspectType:'05', sourceDocType:'DELIVERY', sourceDocNo:'8800000123', materialCode:'MAT-10006', materialName:'维生素C原料', sapBatch:'SAP-BT-20260502', supplierBatch:'', quantity:'150.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-002', purposeCode:'QC-03', purposeName:'成品检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-17 14:30:00', createBy:'李工', updateTime:'2026-10-17 14:30:00', },
-    { id:'B013', batchNo:'100000012313', inspectType:'06', sourceDocType:'MAT_DOC', sourceDocNo:'4900000301', materialCode:'MAT-10009', materialName:'甘露醇辅料', sapBatch:'SAP-BT-20261012', supplierBatch:'', quantity:'100.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-16 11:00:00', createBy:'王工', updateTime:'2026-10-16 11:00:00', }
+    { id:'B013', batchNo:'100000012313', inspectType:'06', sourceDocType:'MAT_DOC', sourceDocNo:'4900000301', materialCode:'MAT-10009', materialName:'甘露醇辅料', sapBatch:'SAP-BT-20261012', supplierBatch:'', quantity:'100.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-16 11:00:00', createBy:'王工', updateTime:'2026-10-16 11:00:00', },
+    // ============ 稳定性考察批演示数据（2026-12-04）：来源=稳定性研究取样，状态覆盖 CRTD/INSP/DEC/CLSD ============
+    { id:'BS01', batchNo:'100000014401', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
+      studyId:'S01', studyNo:'STB-26001', studyCond:'LT', studyCondName:'长期 25℃/60%RH', studyMonth:18,
+      materialCode:'MAT-20002', materialName:'布洛芬缓释胶囊', sapBatch:'SAP-BT-20250520', supplierBatch:'',
+      quantity:'6.000', unit:'盒', plant:'2001', plantName:'陕西步长制药工厂', planNo:'', purposeCode:'QC-04', purposeName:'稳定性考察',
+      status:'CRTD', statusName:'已创建', createTime:'2026-12-03 09:40:00', createBy:'李工', updateTime:'2026-12-03 09:40:00',
+      postDate:'2026-12-03', sampleQty:6, sampleRemark:'长期 18 月点取样出箱' },
+    { id:'BS02', batchNo:'100000014402', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
+      studyId:'S01', studyNo:'STB-26001', studyCond:'AC', studyCondName:'加速 40℃/75%RH', studyMonth:6,
+      materialCode:'MAT-20002', materialName:'布洛芬缓释胶囊', sapBatch:'SAP-BT-20250520', supplierBatch:'',
+      quantity:'6.000', unit:'盒', plant:'2001', plantName:'陕西步长制药工厂', planNo:'', purposeCode:'QC-04', purposeName:'稳定性考察',
+      status:'INSP', statusName:'检验中', createTime:'2026-11-28 14:10:00', createBy:'李工', updateTime:'2026-12-01 16:20:00',
+      postDate:'2026-11-28', sampleQty:6,
+      crossPlantOps: [
+        { opNum:'0010', opType:'inspection', opTypeName:'理化检验', workCenterName:'理化实验室', description:'性状/含量/有关物质/溶出度', status:'done', doneBy:'孙工', doneTime:'2026-11-30 15:00',
+          results: [
+            { micCode:'STB-MIC-001', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'98.3', verdict:'合格', opNum:'0010' },
+            { micCode:'STB-MIC-002', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'0.78', verdict:'合格', opNum:'0010' }
+          ] }
+      ],
+      opResultsMap: { '0010': [
+        { micCode:'STB-MIC-001', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'98.3', verdict:'合格', opNum:'0010' },
+        { micCode:'STB-MIC-002', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'0.78', verdict:'合格', opNum:'0010' }
+      ] },
+      inspectionResults: [
+        { micCode:'STB-MIC-001', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'98.3', verdict:'合格', opNum:'0010' },
+        { micCode:'STB-MIC-002', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'0.78', verdict:'合格', opNum:'0010' }
+      ] },
+    { id:'BS03', batchNo:'100000014001', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
+      studyId:'S03', studyNo:'STB-26003', studyCond:'LT', studyCondName:'长期 25℃/60%RH', studyMonth:0,
+      materialCode:'MAT-30005', materialName:'冠心宁注射液', sapBatch:'SAP-BT-20260701', supplierBatch:'',
+      quantity:'10.000', unit:'支', plant:'2002', plantName:'山东丹红制药工厂', planNo:'', purposeCode:'QC-04', purposeName:'稳定性考察',
+      status:'DEC', statusName:'已决策', createTime:'2026-07-18 10:00:00', createBy:'赵工', updateTime:'2026-07-25 11:00:00',
+      postDate:'2026-07-18', sampleQty:10,
+      inspectionResults: [
+        { micCode:'STB-MIC-011', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'99.6', verdict:'合格' },
+        { micCode:'STB-MIC-012', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'0.25', verdict:'合格' }
+      ],
+      inspectionVerdict:'passed',
+      decision:'A1', decisionDesc:'放行', decisionBy:'QA经理', decisionTime:'2026-07-25 11:00:00', qualityScore:98,
+      qtyOk:10, qtyNg:0, decisionRemarks:'0 月点各项符合规定' },
+    { id:'BS04', batchNo:'100000014208', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
+      studyId:'S04', studyNo:'STB-26004', studyCond:'LT', studyCondName:'长期 25℃/60%RH', studyMonth:6,
+      materialCode:'MAT-30002', materialName:'丹红注射液', sapBatch:'SAP-BT-20260301', supplierBatch:'',
+      quantity:'10.000', unit:'支', plant:'2002', plantName:'山东丹红制药工厂', planNo:'', purposeCode:'QC-04', purposeName:'稳定性考察',
+      status:'CLSD', statusName:'已关闭', createTime:'2026-09-10 09:00:00', createBy:'赵工', updateTime:'2026-09-28 17:00:00',
+      postDate:'2026-09-10', sampleQty:10, closeTime:'2026-09-28 17:00:00',
+      crossPlantOps: [
+        { opNum:'0010', opType:'inspection', opTypeName:'理化检验', workCenterName:'仪器分析室', description:'含量/有关物质', status:'done', doneBy:'孙工', doneTime:'2026-09-12 16:00',
+          results: [
+            { micCode:'STB-MIC-021', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'98.1', verdict:'合格', opNum:'0010' },
+            { micCode:'STB-MIC-022', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'1.12', verdict:'不合格', opNum:'0010' }
+          ] }
+      ],
+      inspectionResults: [
+        { micCode:'STB-MIC-021', micName:'含量测定', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'95.0', upperSpec:'105.0', value:'98.1', verdict:'合格' },
+        { micCode:'STB-MIC-022', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'1.12', verdict:'不合格' }
+      ],
+      inspectionVerdict:'failed', inspectionRemark:'有关物质 1.12% 超出限度 ≤1.0%，关联偏差 DEV-20260915-002',
+      decision:'R2', decisionDesc:'隔离待处理', decisionBy:'QA经理', decisionTime:'2026-09-26 10:30:00', qualityScore:60,
+      qtyOk:0, qtyNg:10, decisionRemarks:'有关物质超标，隔离待处理并启动偏差调查' }
   ],
 
   // 检验计划选项（从 ipData 动态构建）
@@ -405,9 +471,14 @@ const InspectionBatch = {
 
     {
       el.innerHTML = `<div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;">
+        <div class="filter-group"><label>检验批号</label><input type="text" id="ibBatchNo" placeholder="模糊查询"></div>
         <div class="filter-group"><label>工厂</label><select id="ibFactory">
           <option value="">全部</option>
           ${this.factoryOptions.map(f => `<option value="${f.code}">${f.name}</option>`).join('')}
+        </select></div>
+        <div class="filter-group"><label>检验类型</label><select id="ibInspType">
+          <option value="">全部</option>
+          ${this.inspectTypeOptions.map(t => `<option value="${t.code}">${t.code} ${t.name}</option>`).join('')}
         </select></div>
         <div class="filter-group"><label>物料编码</label><input type="text" id="ibMaterial" placeholder="模糊查询"></div>
         <div class="filter-group"><label>状态</label><select id="ibStatus">
@@ -443,13 +514,17 @@ const InspectionBatch = {
     }
   },
 
-  search() {
+  search(silent) {
     const factory = document.getElementById('ibFactory')?.value||'';
     const material = (document.getElementById('ibMaterial')?.value||'').trim();
     const sapBatch = (document.getElementById('ibSapBatch')?.value||'').trim();
     const status = document.getElementById('ibStatus')?.value||'';
+    const batchNo = (document.getElementById('ibBatchNo')?.value||'').trim();
+    const inspType = document.getElementById('ibInspType')?.value||'';
 
     this.filtered = this.batchData.filter(b => {
+      if (batchNo && !(b.batchNo||'').includes(batchNo)) return false;
+      if (inspType && b.inspectType !== inspType) return false;
       if (factory && b.plant !== factory) return false;
       if (material && !b.materialCode.includes(material) && !b.materialName.includes(material)) return false;
       if (sapBatch && !(b.sapBatch||'').toLowerCase().includes(sapBatch.toLowerCase())) return false;
@@ -460,16 +535,16 @@ const InspectionBatch = {
     this.renderBatchTable();
     this.renderPagination();
 
-    // 查询变式：保存"上次查询条件"并记录手工字段的最近输入
-    if (window.QueryVariant) {
+    // 查询变式：保存"上次查询条件"并记录手工字段的最近输入（页签切换不记）
+    if (!silent && window.QueryVariant) {
       QueryVariant.saveAuto('inspection-batch');
       QueryVariant.recordUsed('inspection-batch');
     }
   },
 
   resetFilter() {
-    ['ibMaterial','ibSapBatch'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    ['ibStatus','ibFactory'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['ibMaterial','ibSapBatch','ibBatchNo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['ibStatus','ibFactory','ibInspType'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     this.filtered = [...this.batchData];
     this.page = 1;
     this.renderBatchTable();
@@ -484,8 +559,13 @@ const InspectionBatch = {
   // ==================== 检验批表格 ====================
 
   renderTable() {
-    this.filtered = [...this.batchData];
-    this.renderBatchTable();
+    // 2026-12-04：重绘时保留当前筛选条件（此前直接重置为全量）
+    if (document.getElementById('ibFactory')) {
+      this.search(true);
+    } else {
+      this.filtered = [...this.batchData];
+      this.renderBatchTable();
+    }
   },
 
   renderBatchTable() {
@@ -494,11 +574,13 @@ const InspectionBatch = {
     const el = document.getElementById('ibTableWrapper');
     if (!el) return;
 
-    el.innerHTML = `<table class="data-table" style="min-width:1440px;">
+    el.innerHTML = `<table class="data-table" style="min-width:1700px;">
       <thead><tr>
         <th style="width:50px;">序号</th>
         <th style="width:160px;">检验批号</th>
+        <th style="width:110px;">检验类型</th>
         <th style="width:130px;">来源单据</th>
+        <th style="width:150px;">关联研究</th>
         <th style="width:120px;">物料编码</th>
         <th style="width:140px;">物料名称</th>
         <th style="width:90px;">数量</th>
@@ -514,10 +596,17 @@ const InspectionBatch = {
 
   renderBatchRow(b, idx) {
     const statusBadge = this.getStatusBadgeHtml(b.status);
+    // 关联研究：稳定性批显示研究号 + 条件 + 月份，点击跳回研究详情
+    const studyHtml = this._isStabilityBatch(b)
+      ? `<a href="javascript:void(0)" style="color:#2563eb;font-family:monospace;font-size:12px;"
+           onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}${b.studyMonth ? ' · ' + esc(b.studyMonth) + '月' : ''}</a>`
+      : '<span style="color:var(--text-muted);">—</span>';
     return `<tr>
       <td>${idx}</td>
       <td style="color:#2563eb;font-weight:600;font-family:monospace;font-size:12px;">${esc(b.batchNo)}</td>
+      <td>${esc(b.inspectTypeName || '')}${this._isStabilityBatch(b) ? ' <span class="badge badge-purple badge-sm">稳定性</span>' : ''}</td>
       <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);">${esc(b.sourceDocNo||'—')}</td>
+      <td>${studyHtml}</td>
       <td style="font-family:monospace;font-size:12px;">${esc(b.materialCode)}</td>
       <td>${esc(b.materialName)}</td>
       <td>${b.quantity} ${esc(b.unit)}</td>
@@ -536,11 +625,12 @@ const InspectionBatch = {
   },
 
   getBatchActions(b) {
-    // 取样：脱离检验计划、全状态开放、次数不限（2026-11-17 简化决策），系统不做状态限制
-    // 终态（已关闭 / 已取消）：取样照常可执行；结果录入/使用决策由 notifyBlocked 提示，不置灰、不隐藏
+    // 取样：非终态开放、次数不限（2026-11-17 简化决策）；
+    // 终态（已关闭/已取消）不可取样——SAP 在使用决策后不允许再修改检验特性结果，
+    // 复测走「新建 89 手工检验批」（2026-12-04 修正，与状态机口径对齐）
     if (this._isFinalStatus(b.status)) {
       return `<div class="table-actions">
-        <button class="btn btn-sm" style="background:#f59e0b;color:#fff;" onclick="InspectionBatch.openSamplingForm('${b.id}')" title="执行取样">取样</button>
+        <button class="btn btn-sm" style="background:#f59e0b;color:#fff;" onclick="InspectionBatch.openReinspect('${b.id}')" title="终态批不可取样，新建 89 手工检验批复测">复测</button>
         <button class="btn btn-sm" style="background:#6366f1;color:#fff;" onclick="InspectionBatch.notifyBlocked('${b.id}','结果录入')" title="选择工序录入检验结果">结果录入</button>
         <button class="btn btn-success btn-sm" onclick="InspectionBatch.notifyBlocked('${b.id}','使用决策')" title="使用决策">使用决策</button>
         <button class="btn btn-blue btn-sm" onclick="InspectionBatch.openDetail('${b.id}')" title="检验批详情">查看</button>
@@ -560,6 +650,36 @@ const InspectionBatch = {
     const b = this.batchData.find(x => x.id === id);
     const name = b ? this.getStatusMeta(b.status).name : '当前';
     toast(`检验批 ${b ? b.batchNo : ''} 状态为「${name}」，不支持「${action}」操作`);
+  },
+
+  // 跳回来源稳定性研究（2026-12-04：检验批 ↔ 研究双向可达）
+  _gotoStudy(studyId, studyNo) {
+    if (studyId && window.StabilityPlan && StabilityPlan.find(studyId)) {
+      StabilityPlan.openDetail(studyId);
+      return;
+    }
+    if (studyNo && window.StabilityPlan) {
+      const s = (StabilityPlan.studies || []).find(x => x.no === studyNo);
+      if (s) { StabilityPlan.openDetail(s.id); return; }
+    }
+    toast('未找到关联的稳定性研究');
+  },
+
+  // 终态批复测：SAP 口径——使用决策后不允许修改检验特性结果，复测须新建 89 手工检验批
+  openReinspect(id) {
+    const b = this.batchData.find(x => x.id === id);
+    if (!b) return;
+    showModal('复测说明', `
+      <div style="padding:4px 0;">
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.8;">
+          检验批 <b style="font-family:monospace;">${esc(b.batchNo)}</b> 状态为「${esc(this.getStatusMeta(b.status).name)}」，已不可再取样或修改检验结果。<br>
+          如需复测，请<b>新建 89 手工检验批</b>（物料 ${esc(b.materialCode)} ${esc(b.materialName)}，SAP 批次 ${esc(b.sapBatch || '—')}），
+          在新批上重新取样、录入结果并决策；原批数据只读留档。
+        </div>
+      </div>`, [
+      { text: '取消', cls: 'btn-secondary', action: closeModal },
+      { text: '新建 89 手工批', cls: 'btn-primary', action: () => { closeModal(); InspectionBatch.openManualCreate(); } }
+    ], 'modal-md');
   },
 
   // ==================== 分页 ====================
@@ -728,10 +848,20 @@ const InspectionBatch = {
         <span style="font-size:18px;font-weight:700;color:var(--text);">${esc(b.batchNo)}</span>
         <div>${statusBadge}</div>
         <span style="color:#d1d5db;">|</span>
-        <span style="font-size:13px;color:var(--text-secondary);">计划：<span style="font-family:monospace;">${esc(b.planNo)}</span></span>
+        <span style="font-size:13px;color:var(--text-secondary);">计划：<span style="font-family:monospace;">${esc(b.planNo || '—')}</span></span>
         <span style="font-size:13px;color:var(--text-secondary);">${esc(b.purposeName)}</span>
         <span style="font-size:13px;color:var(--text-secondary);">${esc(b.plantName)}</span>
       </div>
+
+      ${this._isStabilityBatch(b) ? `
+      <!-- 稳定性来源批：研究上下文（2026-12-04） -->
+      <div style="display:flex;align-items:center;gap:14px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;flex-wrap:wrap;">
+        <span style="font-weight:700;color:#7e22ce;">🔬 稳定性考察批</span>
+        <span>研究：<a href="javascript:void(0)" style="color:#2563eb;font-family:monospace;" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}</a></span>
+        <span>条件：${esc(b.studyCondName || (b.studyCond === 'LT' ? '长期 25℃/60%RH' : b.studyCond === 'AC' ? '加速 40℃/75%RH' : b.studyCond || '—'))}</span>
+        <span>时间点：${esc(b.studyMonth != null ? b.studyMonth + ' 个月' : '—')}</span>
+        <button class="btn btn-sm" style="background:#7e22ce;color:#fff;border:none;" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">跳回研究</button>
+      </div>` : ''}
 
       <!-- 状态追踪：当前状态 / 流转进度 / 下一步 -->
       ${this.renderStatusTrack(b)}
@@ -827,6 +957,14 @@ const InspectionBatch = {
     // 使用决策与关闭走各自的既有流程（都会再开弹窗，需先关闭当前详情）
     if (meta.next === 'DEC')  { closeModal(); this.openDecision(batchId); return; }
     if (meta.next === 'CLSD') { closeModal(); this.closeBatch(batchId);   return; }
+
+    // 2026-12-04 修复：检验中 → 检验完成 前置校验，不允许零结果直接完成检验
+    if (meta.code === 'INSP' && meta.next === 'DONE') {
+      if (!this._allInspOpsDone(b)) {
+        toast('尚有检验工序未录入结果，不能完成检验；请先完成结果录入');
+        return;
+      }
+    }
 
     const nextMeta = this.getStatusMeta(meta.next);
     const now = this._now() + ':00';
@@ -1124,6 +1262,12 @@ const InspectionBatch = {
   openSamplingForm(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return toast('检验批未找到');
+    // 终态批不可取样（2026-12-04 修正）：复测走新建 89 手工批
+    if (this._isFinalStatus(b.status)) {
+      const m = this.getStatusMeta(b.status);
+      toast(`检验批 ${b.batchNo} 状态为「${m.name}」，不可取样；如需复测请新建 89 手工检验批`);
+      return;
+    }
 
     // 留样规则：给默认值 + 决定是否「必须留样」（规则管这一类，弹窗管这一次）
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
@@ -1135,47 +1279,68 @@ const InspectionBatch = {
     const defTimes = rule ? rule.observeTimes : 3;
     const selOpt = (v, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}</option>`;
 
+    // 库存地点码值：演示占位，待用户提供正式码值后只改此处
+    const LOC_OPTIONS = [
+      ['1000-0001', '原料库'], ['1000-0002', '辅料库'], ['1000-RYL-01', '留样库'],
+      ['2001-0001', '原料库'], ['2001-0002', '胶囊包装库'], ['2001-RYL-01', '留样库'],
+      ['2002-0003', '针剂库'], ['2002-LY-01', '阴凉留样柜']
+    ];
+    const plant = b.plant || '';
+    const defSourceLoc = b.storageLocation || ((LOC_OPTIONS.find(o => o[0].startsWith(plant + '-') && !o[1].includes('留样')) || [plant + '-0001'])[0]);
+    const defTargetLoc = (LOC_OPTIONS.find(o => o[0].startsWith(plant + '-') && o[1].includes('留样')) || [plant + '-RYL-01'])[0];
+    [defSourceLoc, defTargetLoc].forEach(v => { if (v && !LOC_OPTIONS.some(o => o[0] === v)) LOC_OPTIONS.push([v, '当前库位']); });
+    const locSel = (id, cur) => `<select id="${id}">${LOC_OPTIONS.map(([v, n]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v} ${n}</option>`).join('')}</select>`;
+
     showModal(
       `取样 — ${b.batchNo}`,
       `<div style="padding:4px 0;">
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
-          <div style="color:var(--text-secondary);">物料 ${esc(b.materialCode)} ${esc(b.materialName)} · 单位 ${esc(b.unit)}</div>
-          <div id="ibSampCumu" style="color:var(--text-secondary);margin-top:2px;">${this._sampCumuText(b)}</div>
-        </div>
-
         <div class="form-grid">
-          <div class="form-group">
-            <label>取样总量<span class="req">*</span></label>
-            <input type="number" id="ibSampleQty" step="0.001" min="0" placeholder="0.000"
-              oninput="InspectionBatch._calcSplit()">
-          </div>
           <div class="form-group">
             <label>过账日期<span class="req">*</span></label>
             <input type="date" id="ibPostDate" value="${new Date().toISOString().slice(0,10)}">
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;">
-          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 14px;">
-            <div style="font-size:12px;color:#1e40af;font-weight:600;">消耗性取样 · 移动类型 331</div>
-            <div id="ibConsumeShow" style="font-size:20px;font-weight:700;color:#1e3a5f;margin:6px 0;">0.000</div>
-            <div style="font-size:12px;color:var(--text-muted);">出库即下账，SAP 不再有库存</div>
+        <div style="background:#f8fafc;border:1px solid #e5e7eb;border-left:3px solid #1E3A5F;border-radius:6px;padding:12px 14px;margin-top:12px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:#1E3A5F;color:#fff;border-radius:4px;font-size:12px;font-weight:700;">1</span>
+            <span style="font-size:13px;font-weight:600;color:#1f2937;">消耗性取样</span>
+            <span style="font-size:12px;color:#6b7280;">移动类型 331 · 出库即下账，SAP 不再有库存</span>
           </div>
-          <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:12px 14px;">
-            <div style="font-size:12px;color:#5b21b6;font-weight:600;">作为留样 · 移动类型 311</div>
-            <input type="number" id="ibRetainQty" step="0.001" min="0" value="${esc(defQty)}" placeholder="0.000"
-              oninput="InspectionBatch._calcSplit()"
-              style="width:100%;font-size:20px;font-weight:700;color:#5b21b6;border:none;background:transparent;padding:4px 0;outline:none;">
-            <div style="font-size:12px;color:var(--text-muted);">转储留样库位，SAP 仍有库存，到期 551</div>
+          <div class="form-group" style="margin:0;">
+            <label>消耗量（${esc(b.unit)}）</label>
+            <input type="number" id="ibConsumeQty" step="0.001" min="0" placeholder="0.000" oninput="InspectionBatch._calcSplit()">
           </div>
         </div>
-        <div id="ibSplitHint" style="margin-top:6px;font-size:12px;color:var(--text-muted);"></div>
 
-        <div id="ibRetainBlock" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);">
+        <div style="display:flex;align-items:center;gap:10px;margin:14px 2px 12px;">
+          <div style="flex:1;height:1px;background:#e5e7eb;"></div>
+          <div style="font-size:11px;color:#6b7280;">另一笔独立过账</div>
+          <div style="flex:1;height:1px;background:#e5e7eb;"></div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e5e7eb;border-left:3px solid #1E3A5F;border-radius:6px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:#1E3A5F;color:#fff;border-radius:4px;font-size:12px;font-weight:700;">2</span>
+            <span style="font-size:13px;font-weight:600;color:#1f2937;">作为留样</span>
+            <span style="font-size:12px;color:#6b7280;">移动类型 311 · 转储留样库位，到期 551</span>
+          </div>
           <div class="form-grid">
+            <div class="form-group">
+              <label>留样量（${esc(b.unit)}）<span class="req">*</span></label>
+              <input type="number" id="ibRetainQty" step="0.001" min="0" value="${esc(defQty)}" placeholder="0.000" oninput="InspectionBatch._calcSplit()">
+            </div>
             <div class="form-group">
               <label>保存条件</label>
               <input type="text" id="ibRetainCond" value="${esc(defCond)}">
+            </div>
+            <div class="form-group">
+              <label>移出库存地点（311 发出）<span class="req">*</span></label>
+              ${locSel('ibSourceLoc', defSourceLoc)}
+            </div>
+            <div class="form-group">
+              <label>移入库存地点（留样库位）<span class="req">*</span></label>
+              ${locSel('ibTargetLoc', defTargetLoc)}
             </div>
             <div class="form-group">
               <label>保存期限规则</label>
@@ -1193,14 +1358,18 @@ const InspectionBatch = {
           ${need ? `<div class="form-group" style="margin-top:4px;">
             <label>本批不留样豁免理由</label>
             <input type="text" id="ibExempt" placeholder="该物料规则要求留样，留样量为 0 时必填">
-            <span style="font-size:12px;color:#b45309;">规则要求留样 ${esc(rule.sampleQty)} ${esc(b.unit)}，留样量不可低于此值；确不留样须填理由</span>
+            <span style="font-size:12px;color:#6b7280;">规则要求留样 ${esc(rule.sampleQty)} ${esc(b.unit)}，留样量不可低于此值；确不留样须填理由</span>
           </div>` : ''}
         </div>
 
-        <div class="form-group full" style="margin-top:8px;">
-          <label>备注</label>
-          <input type="text" id="ibSampleRemark" placeholder="可选填写备注" style="width:100%;">
+        <div style="display:flex;align-items:center;gap:12px;background:#f1f5f9;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin-top:12px;">
+          <div style="font-size:13px;font-weight:600;color:#1f2937;">取样总量</div>
+          <div style="font-size:11px;color:#6b7280;">= 消耗量 + 留样量，系统自动计算</div>
+          <div style="flex:1;"></div>
+          <input id="ibSampleQty" type="text" readonly tabindex="-1" style="width:120px;text-align:right;border:none;background:transparent;color:#1E3A5F;font-size:20px;font-weight:700;outline:none;" value="0.000">
+          <div style="font-size:12px;color:#6b7280;">${esc(b.unit)}</div>
         </div>
+        <div id="ibSplitHint" style="margin-top:6px;font-size:12px;color:#6b7280;"></div>
       </div>`,
       [
         { text:'取消', cls:'btn-secondary', action: ()=>{ InspectionBatch.openDetail(batchId); } },
@@ -1208,22 +1377,21 @@ const InspectionBatch = {
       ],
       'modal-lg'
     );
+    setTimeout(() => InspectionBatch._calcSplit(), 0);
   },
 
-  // 用途分流的实时反馈：消耗量 = 总量 − 留样量
+  // 取样总量 = 331 消耗量 + 311 留样量，自动计算、只读展示
   _calcSplit() {
     const num = id => parseFloat((document.getElementById(id) || {}).value) || 0;
-    const total = num('ibSampleQty');
+    const consume = num('ibConsumeQty');
     const retain = num('ibRetainQty');
-    const consume = Math.max(0, total - retain);
-    const show = document.getElementById('ibConsumeShow');
-    if (show) show.textContent = consume.toFixed(3);
+    const total = Math.max(0, consume) + Math.max(0, retain);
+    const f = document.getElementById('ibSampleQty');
+    if (f) f.value = total.toFixed(3);
     const hint = document.getElementById('ibSplitHint');
-    if (hint) {
-      if (!total) hint.innerHTML = '<span style="color:var(--text-muted);">填报取样总量后自动拆分消耗量与留样量</span>';
-      else if (retain > total) hint.innerHTML = '<span style="color:#dc2626;">留样量不能大于取样总量</span>';
-      else hint.innerHTML = `<span style="color:#059669;">合计 ${total.toFixed(3)} = 消耗 ${consume.toFixed(3)} + 留样 ${retain.toFixed(3)}，将生成 331 / 311 两笔凭证</span>`;
-    }
+    if (hint) hint.textContent = total > 0
+      ? `将生成 331 消耗凭证 ${consume.toFixed(3)} / 311 留样凭证 ${retain.toFixed(3)}`
+      : '填写消耗量与留样量后自动计算取样总量';
   },
 
   // 检验批用途 → 样品类别代码（台账 14 类口径）
@@ -1248,13 +1416,6 @@ const InspectionBatch = {
     return `已取样 ${recs.length} 次` + ((c || r) ? ` · 累计消耗 ${c.toFixed(3)} / 累计留样 ${r.toFixed(3)} ${esc(b.unit||'')}` : '');
   },
 
-  // 确认取样后刷新弹窗内的累计行
-  _updateSampCumu(batchId) {
-    const b = this.batchData.find(x => x.id === batchId);
-    const el = document.getElementById('ibSampCumu');
-    if (b && el) el.innerHTML = this._sampCumuText(b);
-  },
-
   submitSampling(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return toast('检验批未找到');
@@ -1267,16 +1428,19 @@ const InspectionBatch = {
     }
 
     const val = id => ((document.getElementById(id) || {}).value || '').trim();
-    const qty = parseFloat(val('ibSampleQty'));
+    const consumeQty = parseFloat(val('ibConsumeQty')) || 0;
     const retainQty = parseFloat(val('ibRetainQty')) || 0;
+    const qty = consumeQty + retainQty; // 取样总量由两个业务量自动汇总
     const postDate = val('ibPostDate');
-    const remark = val('ibSampleRemark');
     const exempt = val('ibExempt');
+    const sourceLoc = val('ibSourceLoc');
+    const targetLoc = val('ibTargetLoc');
 
-    if (!qty || qty <= 0) { toast('请输入有效的取样总量'); return; }
+    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负'); return; }
+    if (qty <= 0) { toast('请填写消耗量或留样量'); return; }
     if (!postDate) { toast('请选择过账日期'); return; }
-    if (retainQty < 0) { toast('留样量不能为负'); return; }
-    if (retainQty > qty) { toast('留样量不能大于取样总量'); return; }
+    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）'); return; }
+    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）'); return; }
 
     // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
@@ -1290,7 +1454,15 @@ const InspectionBatch = {
       return;
     }
 
-    const consumeQty = Math.max(0, qty - retainQty);
+    // 本次实际采用的留样规则值（弹窗带出、允许改），原值来自留样主数据
+    const actual = {
+      keep: val('ibRetainKeep') || (rule ? rule.keepRule : '有效期后 1 年'),
+      freq: val('ibRetainFreq') || (rule ? rule.observeFreq : '每 12 个月'),
+      times: parseInt(val('ibRetainTimes'), 10) || (rule ? rule.observeTimes : 3),
+      cond: val('ibRetainCond') || (rule ? rule.storageCondition : '阴凉干燥处'),
+      sourceLoc: sourceLoc, targetLoc: targetLoc
+    };
+
     // 双凭证：一次取样两笔过账，必须同时成功（任一失败则不改状态）
     const seq = String(Date.now()).slice(-7);
     const v331 = consumeQty > 0 ? '4900100' + seq : '';
@@ -1300,16 +1472,21 @@ const InspectionBatch = {
     b.sampleQty = qty;
     b.retainQty = retainQty;
     b.postDate = postDate;
-    b.sampleRemark = remark;
     b.sapDoc331 = v331;
     b.sapDoc311 = v311;
+    // 弹窗里带出并可改的留样规则值，连同两个库存地点一并保存
+    b.retainRule = {
+      keep: actual.keep, freq: actual.freq, times: actual.times,
+      cond: actual.cond, sourceLoc: actual.sourceLoc, targetLoc: actual.targetLoc,
+      exempt: exempt
+    };
 
     // 取样记录追加为台账行：检验批取样次数不限，状态机不参与取样（2026-11-17 简化决策）
     b.crossPlantOps = b.crossPlantOps || [];
     b.crossPlantOps.push({
       opNum: 'S' + String(b.crossPlantOps.filter(o => o.opType === 'sampling').length + 1).padStart(2,'0'),
       opType: 'sampling', opTypeName: '取样',
-      workCenterName: '取样组', description: remark || '弹窗录入取样',
+      workCenterName: '取样组', description: '弹窗录入取样',
       status: 'done',
       sampledBy: (window.currentUser && window.currentUser.name) || b.createBy || '质检员',
       sampleTime: (postDate || '') + ' ' + new Date().toTimeString().slice(0,5),
@@ -1320,16 +1497,26 @@ const InspectionBatch = {
     const parts = [];
     if (v331) parts.push('331 凭证 ' + v331 + '（消耗 ' + consumeQty.toFixed(3) + ' ' + b.unit + '）');
     if (v311) parts.push('311 凭证 ' + v311 + '（留样 ' + retainQty.toFixed(3) + ' ' + b.unit + '）');
+
+    // 留样记录最小闭环（2026-12-04）：311 过账成功后自动生成留样记录（每次取样留样一条），
+    // 规则原值 + 本次实际值落在记录上，供观察任务/销毁流程使用（GMP 225 条）
+    let retentionId = '';
+    if (retainQty > 0 && window.QmStore) {
+      const rr = QmStore.createFromSampling(b, retainQty, postDate, v311, rule, actual);
+      if (rr) {
+        retentionId = rr.id;
+        parts.push('留样记录 ' + rr.id + ' 已生成');
+      }
+    }
+
     toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次');
 
-    // 弹窗不关闭：清空取样总量、重置拆分显示、刷新累计行，支持连续取样
-    const qtyEl = document.getElementById('ibSampleQty');
-    if (qtyEl) qtyEl.value = '';
-    const showEl = document.getElementById('ibConsumeShow');
-    if (showEl) showEl.textContent = '0.000';
-    const hintEl = document.getElementById('ibSplitHint');
-    if (hintEl) hintEl.innerHTML = '<span style="color:var(--text-muted);">填报取样总量后自动拆分消耗量与留样量</span>';
-    this._updateSampCumu(batchId);
+    // 弹窗不关闭：清空两个业务量并重算合计，支持连续取样
+    const consumeEl = document.getElementById('ibConsumeQty');
+    if (consumeEl) consumeEl.value = '';
+    const retainEl = document.getElementById('ibRetainQty');
+    if (retainEl) retainEl.value = '';
+    this._calcSplit();
     this.init();
   },
 
@@ -1339,7 +1526,7 @@ const InspectionBatch = {
   selectOpForResult(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
 
     const plan = this._resolvePlan(b);
     const allOps = (plan && plan.operations) ? plan.operations : [
@@ -1403,7 +1590,7 @@ const InspectionBatch = {
   openResultEntry(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
 
     const plan = this._resolvePlan(b);
     const op = (plan && plan.operations)
@@ -1482,7 +1669,8 @@ const InspectionBatch = {
 
   submitResult(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b || ['CANC','CLSD'].includes(b.status)) return;
+    if (!b) return;
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许提交结果');
 
     // PRD: 校验冲销
     if (Math.random() < 0.03) {
@@ -1504,40 +1692,104 @@ const InspectionBatch = {
       const valEl = document.getElementById('ibCharVal_' + i);
       const val = valEl ? (valEl.value||'').trim() : '';
       if (!val) { allValid = false; }
-      const verdict = c.micType === 'quantitative'
-        ? (parseFloat(val) >= parseFloat(c.lowerSpec) && parseFloat(val) <= parseFloat(c.upperSpec) ? '合格' : '不合格')
-        : (val === '合格' ? '合格' : '不合格');
-      return { micCode: c.micCode, micName: c.micName, value: val, verdict };
+      // 2026-12-04 修复：单边限度误判——只有上限或只有下限时分别比较，
+      // 空的一侧不再参与比较（parseFloat('—')=NaN 会恒判不合格）
+      let verdict;
+      if (c.micType !== 'quantitative') {
+        verdict = (val === '合格') ? '合格' : '不合格';
+      } else {
+        const v = parseFloat(val);
+        const hasLo = c.lowerSpec != null && c.lowerSpec !== '' && c.lowerSpec !== '—' && !isNaN(parseFloat(c.lowerSpec));
+        const hasHi = c.upperSpec != null && c.upperSpec !== '' && c.upperSpec !== '—' && !isNaN(parseFloat(c.upperSpec));
+        if (isNaN(v)) { verdict = '不合格'; }
+        else if (hasLo && hasHi) { verdict = (v >= parseFloat(c.lowerSpec) && v <= parseFloat(c.upperSpec)) ? '合格' : '不合格'; }
+        else if (hasLo)          { verdict = (v >= parseFloat(c.lowerSpec)) ? '合格' : '不合格'; }
+        else if (hasHi)          { verdict = (v <= parseFloat(c.upperSpec)) ? '合格' : '不合格'; }
+        else { verdict = '合格'; }
+      }
+      // 保留规格上下文，详情展示与趋势回写需要
+      return { micCode: c.micCode, micName: c.micName, micType: c.micType, methodName: c.methodName,
+        unit: c.unit, lowerSpec: c.lowerSpec, upperSpec: c.upperSpec,
+        value: val, verdict, opNum: opNum };
     });
 
     if (!allValid) { toast('请填写所有检验特性的实测值'); return; }
 
-    // 判定是否有不合格项
-    const hasFail = results.some(r => r.verdict === '不合格');
+    // 2026-12-04 修复：结果按工序累积保存，不再被当前工序覆盖；
+    // 全部必检工序出结果后才置为「检验完成」，否则停在「检验中」
+    b.opResultsMap = b.opResultsMap || {};
+    b.opResultsMap[opNum] = results;
+    b.inspectionResults = Object.keys(b.opResultsMap).sort()
+      .reduce((arr, k) => arr.concat(b.opResultsMap[k]), []);
 
-    // 更新批次状态
-    b.status = 'DONE';
-    b.statusName = '检验完成';
+    // 同步 crossPlantOps 中对应工序的状态（供详情时间线展示）
+    b.crossPlantOps = b.crossPlantOps || [];
+    const opRow = b.crossPlantOps.find(o => o.opNum === opNum && o.opType === 'inspection');
+    if (opRow) {
+      opRow.status = 'done';
+      opRow.doneBy = (window.currentUser && window.currentUser.name) || b.createBy || '质检员';
+      opRow.doneTime = this._now();
+      opRow.results = results;
+    }
+
+    // 判定是否有不合格项（按累积后全量结果）
+    const hasFail = b.inspectionResults.some(r => r.verdict === '不合格');
+
+    // 状态推进：有检验计划的批须全部检验工序完成才 DONE（plan 已在函数上方解析）
+    const inspOps = (plan && plan.operations) ? plan.operations.filter(o => o.opType === 'inspection') : [];
+    const allOpsDone = inspOps.length > 0
+      ? inspOps.every(o => b.opResultsMap[o.opNum] && b.opResultsMap[o.opNum].length)
+      : b.inspectionResults.length > 0;
+    if (allOpsDone) {
+      b.status = 'DONE'; b.statusName = '检验完成';
+    } else if (b.status === 'CRTD' || b.status === 'SAMP') {
+      b.status = 'INSP'; b.statusName = '检验中';
+    }
     b.updateTime = new Date().toISOString().replace('T',' ').slice(0,19);
-    b.inspectionResults = results;
     b.inspectionVerdict = hasFail ? 'failed' : 'passed';
     b.inspectionRemark = remark;
 
     const failNote = hasFail ? ' 发现不合格项，请关注决策！' : '';
-    toast(`检验结果已提交！判定：${hasFail ? '不合格' : '合格'}${failNote}`);
+    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`);
     this.init();
     InspectionBatch.openDetail(batchId);
   },
 
   // ==================== 使用决策 ====================
 
-  // 决策代码配置（对应 PRD 4.2.3 字段1）
-  decisionCodes: [
-    { code:'A1', description:'合格（接收）', suggestedAction:'放行至可用库存', targetStock:'可用库存' },
-    { code:'A2', description:'让步接收', suggestedAction:'放行至可用库存，并记录偏差', targetStock:'可用库存' },
-    { code:'R1', description:'拒收', suggestedAction:'转移至冻结库存，触发退货流程', targetStock:'冻结库存' },
-    { code:'R2', description:'报废', suggestedAction:'转移至冻结库存，触发报废流程', targetStock:'冻结库存' }
-  ],
+  // 2026-12-04 修复：决策代码统一从「目录类型管理」（SAP QM Catalog 类型 3 使用决策）读取，
+  // 不再本地硬编码——此前 R2 在检验批里是「报废」、在目录里是「隔离待处理」，两处冲突。
+  // decisionCodeHints 仅补充界面建议动作与去向（目录里没有的字段），含义以目录为准。
+  decisionCodeHints: {
+    A1: { suggestedAction: '放行至可用库存',               targetStock: '可用库存' },
+    A2: { suggestedAction: '放行至可用库存，并记录偏差',   targetStock: '可用库存' },
+    A3: { suggestedAction: '返回车间返工，返工后重新检验', targetStock: '' },
+    A5: { suggestedAction: '转移至冻结库存，触发报废流程', targetStock: '冻结库存' },
+    A6: { suggestedAction: '降级放行至指定用途',           targetStock: '可用库存' },
+    A7: { suggestedAction: '重新加工后重新检验',           targetStock: '冻结库存' },
+    R1: { suggestedAction: '转移至冻结库存，触发退货流程', targetStock: '冻结库存' },
+    R2: { suggestedAction: '转移至冻结库存，触发隔离处理流程', targetStock: '冻结库存' },
+    R3: { suggestedAction: '隔离留置，待复检',             targetStock: '冻结库存' }
+  },
+
+  getDecisionCodes() {
+    const out = [];
+    (window.DC_GROUPS || [])
+      .filter(g => g.type === '3')
+      .sort((a, b) => (a.group > b.group ? 1 : -1))
+      .forEach(g => {
+        (g.codes || []).forEach(pair => {
+          const code = pair[0], text = pair[1];
+          const hint = this.decisionCodeHints[code] || {};
+          out.push({
+            code, description: text, groupText: g.text,
+            suggestedAction: hint.suggestedAction || ('按目录「' + g.text + '」执行处置'),
+            targetStock: hint.targetStock || ''
+          });
+        });
+      });
+    return out.length ? out : (this.decisionCodes || []);
+  },
 
   // 提取检验结果（统一处理 inspectionResults 和 crossPlantOps）
   _getInspectionResults(b) {
@@ -1599,7 +1851,7 @@ const InspectionBatch = {
     }
 
     // ============ 决策代码选项 ============
-    const codeOptions = this.decisionCodes.map(dc =>
+    const codeOptions = this.getDecisionCodes().map(dc =>
       `<option value="${dc.code}">${dc.code} — ${esc(dc.description)}</option>`
     ).join('');
 
@@ -1653,15 +1905,19 @@ const InspectionBatch = {
           </div>
         </div>
 
+        ${this._isStabilityBatch(b) ? `
+        <div style="margin-bottom:14px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:6px;padding:10px 12px;font-size:12.5px;color:#6b21a8;">
+          稳定性考察批：使用决策仅回写研究时间点结论，不涉及数量分配与库存。
+        </div>` : `
         <div style="margin-bottom:14px;background:#f8fafc;border-radius:6px;padding:10px 12px;">
-          <div style="font-weight:600;font-size:12.5px;margin-bottom:8px;color:#1f2937;">库存过账 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（条件必填）</span></div>
+          <div style="font-weight:600;font-size:12.5px;margin-bottom:8px;color:#1f2937;">数量分配 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（仅作决策记录，不触发库存过账 · 2026-12-04 决策）</span></div>
           <table class="data-table" style="width:100%;font-size:13px;">
             <thead><tr>
-              <th>库存类型</th><th style="width:100px;">当前数量</th><th style="width:120px;">合格品数量</th><th style="width:120px;">不合格品数量</th>
+              <th>数量类型</th><th style="width:100px;">批总量</th><th style="width:120px;">合格数量</th><th style="width:120px;">不合格数量</th>
             </tr></thead>
             <tbody>
               <tr>
-                <td><span class="badge badge-yellow badge-sm">待检库存</span></td>
+                <td><span class="badge badge-yellow badge-sm">检验批总量</span></td>
                 <td style="font-weight:600;">${b.quantity} ${esc(b.unit)}</td>
                 <td><input type="number" id="dcQtyOk" step="any" min="0" max="${totalQty}" value="0" style="width:100px;border:1px solid #d1d5db;border-radius:6px;padding:6px;"
                   onchange="InspectionBatch._onQtyChange('${batchId}')"></td>
@@ -1671,7 +1927,7 @@ const InspectionBatch = {
             </tbody>
           </table>
           <div id="dcStockInfo" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div>
-        </div>
+        </div>`}
 
         <div>
           <label style="display:block;font-weight:600;font-size:12.5px;">备注 / 决策原因 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（可选）</span></label>
@@ -1698,7 +1954,7 @@ const InspectionBatch = {
   // 决策代码变更 → 联动更新建议动作、库存目标
   _onDecisionCodeChange(batchId) {
     const code = document.getElementById('dcCode')?.value || '';
-    const dc = this.decisionCodes.find(d => d.code === code);
+    const dc = this.getDecisionCodes().find(d => d.code === code);
     const actionEl = document.getElementById('dcSuggestedAction');
     const stockInfoEl = document.getElementById('dcStockInfo');
     const qtyOkEl = document.getElementById('dcQtyOk');
@@ -1719,17 +1975,15 @@ const InspectionBatch = {
       actionEl.innerHTML = `<span style="color:#1E3A5F;">建议跟进动作：<strong>${esc(dc.suggestedAction)}</strong></span>`;
     }
 
-    // 根据决策代码自动填充库存过账
+    // 根据决策代码自动填充数量分配（仅记录）
     if (dc.code === 'A1' || dc.code === 'A2') {
-      // 接收类：全部 → 可用库存
       if (qtyOkEl) qtyOkEl.value = totalQty;
       if (qtyNgEl) qtyNgEl.value = 0;
-      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#1E3A5F;">建议：将全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 从「待检库存」转移至「<strong>${esc(dc.targetStock)}</strong>」${dc.code==='A2'?'（需记录偏差）':''}</span>`;
+      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#1E3A5F;">建议记录：全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 记为合格（决策去向：${esc(dc.targetStock)}，仅记录不做过账）${dc.code==='A2'?'（需记录偏差）':''}</span>`;
     } else {
-      // 拒绝类：全部 → 冻结库存
       if (qtyOkEl) qtyOkEl.value = 0;
       if (qtyNgEl) qtyNgEl.value = totalQty;
-      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#dc2626;">建议：将全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 从「待检库存」转移至「<strong>${esc(dc.targetStock)}</strong>」</span>`;
+      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#dc2626;">建议记录：全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 记为不合格（决策去向：${esc(dc.targetStock)}，仅记录不做过账）</span>`;
     }
   },
 
@@ -1759,7 +2013,8 @@ const InspectionBatch = {
     const code = document.getElementById('dcCode')?.value || '';
     if (!code) { toast('请选择决策代码'); return; }
 
-    const dc = this.decisionCodes.find(d => d.code === code);
+    const dc = this.getDecisionCodes().find(d => d.code === code);
+    const isStab = this._isStabilityBatch(b);
     const qtyOk = parseFloat(document.getElementById('dcQtyOk')?.value) || 0;
     const qtyNg = parseFloat(document.getElementById('dcQtyNg')?.value) || 0;
     const totalQty = parseFloat(b.quantity) || 0;
@@ -1767,8 +2022,11 @@ const InspectionBatch = {
     const remarks = (document.getElementById('dcRemarks')?.value || '').trim();
     const sum = qtyOk + qtyNg;
 
-    if (sum <= 0) { toast('请至少填写合格品或不格品数量'); return; }
-    if (sum > totalQty + 0.001) { toast(`合格品+不合格品(${sum})超过检验批总量(${totalQty})，请调整`); return; }
+    // 数量分配仅常规批要求（稳定性批不展示数量区，决策不影响库存）
+    if (!isStab) {
+      if (sum <= 0) { toast('请至少填写合格品或不格品数量'); return; }
+      if (sum > totalQty + 0.001) { toast(`合格品+不合格品(${sum})超过检验批总量(${totalQty})，请调整`); return; }
+    }
 
     // ========== 二次确认对话框 ==========
     const actionText = code.startsWith('A') ? '接收' : '拒绝';
@@ -1782,8 +2040,8 @@ const InspectionBatch = {
         <tr><td style="padding:6px 12px;color:var(--text-muted);">决策代码</td><td style="padding:6px 12px;"><span class="badge ${code.startsWith('A')?'badge-green':'badge-red'}">${esc(code)} — ${esc(dc?.description||'')}</span></td></tr>
         <tr><td style="padding:6px 12px;color:var(--text-muted);">跟进动作</td><td style="padding:6px 12px;color:#1e293b;font-weight:500;">${esc(dc?.suggestedAction||'')}</td></tr>
         <tr><td style="padding:6px 12px;color:var(--text-muted);">质量得分</td><td style="padding:6px 12px;font-weight:600;">${score} 分</td></tr>
-        <tr><td style="padding:6px 12px;color:var(--text-muted);">合格品数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyOk} ${esc(b.unit)} → 可用库存</td></tr>
-        <tr><td style="padding:6px 12px;color:var(--text-muted);">不合格品数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyNg > 0 ? qtyNg + ' ' + esc(b.unit) + ' → 冻结库存' : '—'}</td></tr>
+        <tr><td style="padding:6px 12px;color:var(--text-muted);">合格数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyOk} ${esc(b.unit)}（仅记录）</td></tr>
+        <tr><td style="padding:6px 12px;color:var(--text-muted);">不合格数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyNg > 0 ? qtyNg + ' ' + esc(b.unit) + '（仅记录）' : '—'}</td></tr>
         ${remarks ? `<tr><td style="padding:6px 12px;color:var(--text-muted);">备注</td><td style="padding:6px 12px;">${esc(remarks)}</td></tr>` : ''}
         <tr><td style="padding:6px 12px;color:var(--text-muted);">决策人</td><td style="padding:6px 12px;">质量工程师（当前用户）</td></tr>
       </table>
@@ -1830,7 +2088,12 @@ const InspectionBatch = {
     b.decisionAction = dc.suggestedAction;
     b.targetStock = dc.targetStock;
 
-    toast(`使用决策「${code} — ${dc.description}」已执行！检验批 ${b.batchNo} 状态已更新为"已决策"${remarks ? '，备注已记录' : ''}`);
+    // 2026-12-04 决策：使用决策仅作记录，不与库存挂钩、不触发库存过账、不回写 SAP
+    // 稳定性来源批：决策结论自动回写研究时间点（Claude 评审意见：结论不再手工录入）
+    if (this._isStabilityBatch(b) && window.StabilityPlan && StabilityPlan.writeBackFromBatch) {
+      StabilityPlan.writeBackFromBatch(b);
+    }
+    toast(`使用决策「${code} — ${dc.description}」已记录！检验批 ${b.batchNo} 状态已更新为"已决策"${this._isStabilityBatch(b) ? '，结论已回写稳定性研究时间点' : ''}${remarks ? '，备注已记录' : ''}`);
     this.init();
   },
 
