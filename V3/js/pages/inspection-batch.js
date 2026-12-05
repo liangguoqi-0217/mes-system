@@ -11,8 +11,29 @@
 //    · 终态批（已关闭/已取消）禁止取样，行按钮改为「复测」→ 引导新建 89 手工批（SAP 决策后结果不可改）
 //    · 311 过账成功自动生成留样记录（QmStore，留样最小闭环）
 //    · 使用决策仅作记录，不与库存挂钩（不触发库存过账、不回写 SAP）；清理文件头重复的 statusFlow 定义
+// MES ↔ SAP QM 检验类型对照表（2026-12-05）
+// 码值与 SAP Inspection Type 一一对应；lotOrigin 为 SAP 检验批来源；建批/选计划/结果回写均以此为准
+const IB_INSPECT_TYPE_MAP = {
+  '01': { sapType:'01', lotOrigin:'01', name:'采购收货检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次',   purpose:'来料检验',       note:'采购订单收货（PO GR）' },
+  '02': { sapType:'02', lotOrigin:'02', name:'生产订单检验', sourceDocType:'PROD_ORDER', bindObject:'订单+工序',   purpose:'过程检验',       note:'SAP 02=生产订单检验，与 04 生产收货区分' },
+  '03': { sapType:'03', lotOrigin:'03', name:'生产过程检验', sourceDocType:'PROD_ORDER', bindObject:'订单+工序',   purpose:'过程/中间品检验', note:'过程检 In-process inspection' },
+  '04': { sapType:'04', lotOrigin:'04', name:'生产收货检验', sourceDocType:'PROD_ORDER', bindObject:'物料+批次',   purpose:'成品检验',       note:'生产订单收货（生产入库）' },
+  '05': { sapType:'05', lotOrigin:'05', name:'库存转储检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次',   purpose:'转储收货检验',   note:'Stock transfer receipt' },
+  '06': { sapType:'06', lotOrigin:'06', name:'销售交货检验', sourceDocType:'DELIVERY',   bindObject:'交货单+物料', purpose:'发货检验',       note:'Delivery inspection' },
+  '07': { sapType:'07', lotOrigin:'07', name:'其他收货检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次',   purpose:'其他收货检验',   note:'Other receipts' },
+  '08': { sapType:'08', lotOrigin:'08', name:'退货/复检检验', sourceDocType:'NONE',      bindObject:'物料+批次',   purpose:'复检',           note:'退货交货检验，原型用作复检批' },
+  '89': { sapType:'89', lotOrigin:'—',  name:'手工检验批',   sourceDocType:'NONE',      bindObject:'物料+批次',   purpose:'无来源手工建批', note:'无来源单据，MES 手工创建' }
+};
+
+// 结果记录方式：与 SAP 回写粒度一一对应
+const IB_RESULT_MODES = {
+  summary: { label:'汇总记录', badge:'badge-blue',   desc:'整批一个结果，回写 1 条特性结果' },
+  single:  { label:'单值记录', badge:'badge-green',  desc:'按样本量逐行记录，回写 N 条单值' },
+  point:   { label:'检验点/按件成套', badge:'badge-purple', desc:'每个点记录整套特性，回写点 + 特性结果' }
+};
+
 const InspectionBatch = {
-  _version: '3.3-20261204',
+  _version: '3.4-20261205',
   page: 1, pageSize: 10,
   filtered: [],
 
@@ -44,18 +65,14 @@ const InspectionBatch = {
 
   // ==================== 检验类型 ====================
 
-  // 检验类型：所有类型均由 MES 发起创建（调用 SAP 申请检验批接口取号），
-  // sourceDocType 表示 MES 发起时关联的业务单据类型
-  inspectTypeOptions: [
-    { code:'01', name:'采购收货检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次' },
-    { code:'02', name:'生产入库检验', sourceDocType:'PROD_ORDER', bindObject:'物料+批次' },
-    { code:'03', name:'生产过程检验', sourceDocType:'PROD_ORDER', bindObject:'订单+工序' },
-    { code:'04', name:'其他收货检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次' },
-    { code:'05', name:'发货检验',     sourceDocType:'DELIVERY',   bindObject:'物料+批次' },
-    { code:'06', name:'库存转储检验', sourceDocType:'MAT_DOC',    bindObject:'物料+批次' },
-    { code:'08', name:'复检',         sourceDocType:'NONE',       bindObject:'物料+批次' },
-    { code:'89', name:'手工检验批',   sourceDocType:'NONE',       bindObject:'物料+批次' }
-  ],
+  // 检验类型：统一由 IB_INSPECT_TYPE_MAP 派生，码值与 SAP QM 一一对应
+  inspectTypeOptions: Object.keys(IB_INSPECT_TYPE_MAP).map(code => {
+    const m = IB_INSPECT_TYPE_MAP[code];
+    return { code, name:m.name, sapType:m.sapType, lotOrigin:m.lotOrigin,
+      sourceDocType:m.sourceDocType, bindObject:m.bindObject };
+  }),
+
+  inspectTypeMap: IB_INSPECT_TYPE_MAP,
 
   sourceDocTypeOptions: [
     { code:'MAT_DOC',    name:'物料凭证' },
@@ -69,6 +86,35 @@ const InspectionBatch = {
     return t ? `${code} ${t.name}` : code;
   },
 
+  getInspectTypeInfo(code) { return IB_INSPECT_TYPE_MAP[code] || null; },
+
+  // MES ↔ SAP Inspection Type ↔ Lot Origin 对照表（可查看，且与建批/回写共用同一份数据）
+  openInspectTypeMap() {
+    const rows = Object.keys(IB_INSPECT_TYPE_MAP).map(code => {
+      const m = IB_INSPECT_TYPE_MAP[code];
+      return `<tr>
+        <td><b>${code}</b></td>
+        <td style="font-family:monospace;">${m.sapType}</td>
+        <td style="font-family:monospace;">${m.lotOrigin}</td>
+        <td>${esc(m.name)}</td>
+        <td>${esc(m.sourceDocType)}</td>
+        <td>${esc(m.bindObject)}</td>
+        <td>${esc(m.purpose)}</td>
+        <td style="font-size:11px;color:var(--text-secondary);">${esc(m.note)}</td>
+      </tr>`;
+    }).join('');
+    showModal('MES ↔ SAP 检验类型对照表', `
+      <div style="padding:4px 0;">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;">
+          MES 码值与 SAP QM Inspection Type 一一对应，Lot Origin 为 SAP 检验批来源。申请建批、选计划、结果回写均以本表为准；演示数据已按本表清洗。
+        </div>
+        <table class="data-table" style="width:100%;font-size:12px;">
+          <thead><tr><th>MES 码</th><th>SAP 检验类型</th><th>Lot Origin</th><th>名称</th><th>来源单据</th><th>绑定对象</th><th>用途</th><th>说明</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`, [{ text:'关闭', cls:'btn-secondary', action: closeModal }], 'modal-xl');
+  },
+
   // ==================== 模拟数据 ====================
 
   // 检验批主表（全部由 MES 发起创建，批号来自 SAP「申请检验批」接口返回）
@@ -76,7 +122,7 @@ const InspectionBatch = {
     { id:'B001', batchNo:'100000012301', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000100', materialCode:'MAT-10005', materialName:'布洛芬原料药', sapBatch:'SAP-BT-20260501', supplierBatch:'BT202606A1', quantity:'200.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-06-14 09:00:00', createBy:'张工', updateTime:'2026-06-14 09:00:00', },
     { id:'B002', batchNo:'100000012302', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000101', materialCode:'MAT-10006', materialName:'维生素C原料', sapBatch:'SAP-BT-20260502', supplierBatch:'AK2606B02', quantity:'150.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-002', purposeCode:'QC-01', purposeName:'来料检验', status:'SAMP', statusName:'取样中', createTime:'2026-06-14 10:30:00', createBy:'李工', updateTime:'2026-06-14 14:00:00', },
     { id:'B003', batchNo:'100000012303', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000102', materialCode:'MAT-10007', materialName:'葡萄糖原料', sapBatch:'SAP-BT-20260510', supplierBatch:'GL2026C05', quantity:'800.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'INSP', statusName:'检验中', createTime:'2026-06-15 08:15:00', createBy:'张工', updateTime:'2026-06-16 09:00:00', },
-    { id:'B004', batchNo:'100000012304', inspectType:'02', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000121', materialCode:'MAT-10008', materialName:'盐酸克林霉素', sapBatch:'SAP-BT-20260512', supplierBatch:'YK2606D08', quantity:'50.000', unit:'KG', plant:'2001', plantName:'陕西步长制药工厂', planNo:'IP-2001-001', purposeCode:'QC-02', purposeName:'中间品检验', status:'DONE', statusName:'检验完成', createTime:'2026-06-16 11:00:00', createBy:'王工', updateTime:'2026-06-17 08:30:00',
+    { id:'B004', batchNo:'100000012304', inspectType:'03', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000121', materialCode:'MAT-10008', materialName:'盐酸克林霉素', sapBatch:'SAP-BT-20260512', supplierBatch:'YK2606D08', quantity:'50.000', unit:'KG', plant:'2001', plantName:'陕西步长制药工厂', planNo:'IP-2001-001', purposeCode:'QC-02', purposeName:'中间品检验', status:'DONE', statusName:'检验完成', createTime:'2026-06-16 11:00:00', createBy:'王工', updateTime:'2026-06-17 08:30:00',
     inspectionVerdict:'passed', inspectionResults:[
       { micCode:'2001-MIC-001', micName:'外观', micType:'qualitative', methodName:'目视检查法', unit:'', lowerSpec:'—', upperSpec:'合格', value:'合格', verdict:'合格' },
       { micCode:'2001-MIC-002', micName:'pH值', micType:'quantitative', methodName:'pH值测定法', unit:'pH', lowerSpec:'3.5', upperSpec:'5.5', value:'4.62', verdict:'合格' },
@@ -84,11 +130,11 @@ const InspectionBatch = {
       { micCode:'2001-MIC-004', micName:'水分', micType:'quantitative', methodName:'干燥失重法', unit:'%', lowerSpec:'0', upperSpec:'2.0', value:'1.3', verdict:'合格' },
       { micCode:'2001-MIC-005', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'0', upperSpec:'1.0', value:'0.82', verdict:'合格' }
     ] },
-    { id:'B005', batchNo:'100000012305', inspectType:'02', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000122', materialCode:'MAT-20002', materialName:'注射用水', sapBatch:'SAP-BT-20260515', supplierBatch:'ZS2606E10', quantity:'2000.000', unit:'L', plant:'2002', plantName:'山东丹红制药工厂', planNo:'IP-2002-001', purposeCode:'QC-03', purposeName:'成品检验', status:'DEC', statusName:'已决策', createTime:'2026-06-13 07:00:00', createBy:'赵工', updateTime:'2026-06-14 16:00:00', decision:'release', decisionBy:'QA经理', decisionTime:'2026-06-14 16:00:00', },
+    { id:'B005', batchNo:'100000012305', inspectType:'04', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000122', materialCode:'MAT-20002', materialName:'注射用水', sapBatch:'SAP-BT-20260515', supplierBatch:'ZS2606E10', quantity:'2000.000', unit:'L', plant:'2002', plantName:'山东丹红制药工厂', planNo:'IP-2002-001', purposeCode:'QC-03', purposeName:'成品检验', status:'DEC', statusName:'已决策', createTime:'2026-06-13 07:00:00', createBy:'赵工', updateTime:'2026-06-14 16:00:00', decision:'release', decisionBy:'QA经理', decisionTime:'2026-06-14 16:00:00', },
     { id:'B006', batchNo:'100000012306', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000105', materialCode:'MAT-10009', materialName:'甘露醇辅料', sapBatch:'SAP-BT-20260518', supplierBatch:'GL2606F12', quantity:'100.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CLSD', statusName:'已关闭', createTime:'2026-06-12 09:30:00', createBy:'张工', updateTime:'2026-06-13 17:00:00', decision:'release', decisionBy:'QA经理', decisionTime:'2026-06-13 10:00:00', closeTime:'2026-06-13 17:00:00', },
     { id:'B007', batchNo:'100000012307', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000106', materialCode:'MAT-10010', materialName:'微晶纤维素', sapBatch:'SAP-BT-20260520', supplierBatch:'WX2026G13', quantity:'300.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-002', purposeCode:'QC-01', purposeName:'来料检验', status:'CANC', statusName:'已取消', createTime:'2026-06-11 10:00:00', createBy:'李工', updateTime:'2026-06-12 08:00:00', cancelReason:'SAP 凭证冲销，自动取消', },
     // 其他工厂检验批数据（演示用）
-    { id:'B008', batchNo:'100000012308', inspectType:'03', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000231', materialCode:'MAT-10001', materialName:'阿莫西林原料药', sapBatch:'SAP-BT-20260601', supplierBatch:'AM2026H14', quantity:'500.000', unit:'KG', plant:'2001', plantName:'陕西步长制药工厂', planNo:'2001-IP-00001', purposeCode:'QC-01', purposeName:'来料检验', status:'DONE', statusName:'检验完成', createTime:'2026-06-15 08:00:00', createBy:'刘工', updateTime:'2026-06-17 14:00:00',
+    { id:'B008', batchNo:'100000012308', inspectType:'03', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000231', materialCode:'MAT-10001', materialName:'阿莫西林原料药', sapBatch:'SAP-BT-20260601', supplierBatch:'AM2026H14', quantity:'500.000', unit:'KG', plant:'2001', plantName:'陕西步长制药工厂', planNo:'2001-IP-00001', purposeCode:'QC-02', purposeName:'过程检验', status:'DONE', statusName:'检验完成', createTime:'2026-06-15 08:00:00', createBy:'刘工', updateTime:'2026-06-17 14:00:00',
       decision:'pending', decisionBy:'', decisionTime:'', inspectionVerdict:'passed', inspectionRemark:'所有项目均合格',
       crossPlantOps: [
         { opNum:'0010', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'按常规取样方案', status:'done', sampledBy:'王工', sampleTime:'2026-06-16 09:30', sampleQty:'5.000', consumeQty:4.500, retainQty:0.500, doc331:'4900100000115', doc311:'4900101000115', samplingPlanName:'SP-001 常规取样方案' },
@@ -130,11 +176,11 @@ const InspectionBatch = {
         ]}
       ]
     },
-    // ============ 以下为新增演示数据：覆盖 08 复检 / 04 其他 / 05 发货 / 06 转储 ============
-    { id:'B010', batchNo:'100000012310', inspectType:'08', sourceDocType:'NONE', sourceDocNo:'', materialCode:'MAT-10005', materialName:'布洛芬原料药', sapBatch:'SAP-BT-20261001', supplierBatch:'BT2026J20', quantity:'200.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-19 00:00:00', createBy:'复检JOB', updateTime:'2026-10-19 00:00:00', },
-    { id:'B011', batchNo:'100000012311', inspectType:'04', sourceDocType:'MAT_DOC', sourceDocNo:'4900000501', materialCode:'MAT-30001', materialName:'中转辅料-白砂糖', sapBatch:'SAP-BT-20261015', supplierBatch:'', quantity:'500.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-003', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-18 10:00:00', createBy:'张工', updateTime:'2026-10-18 10:00:00', },
-    { id:'B012', batchNo:'100000012312', inspectType:'05', sourceDocType:'DELIVERY', sourceDocNo:'8800000123', materialCode:'MAT-10006', materialName:'维生素C原料', sapBatch:'SAP-BT-20260502', supplierBatch:'', quantity:'150.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-002', purposeCode:'QC-03', purposeName:'成品检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-17 14:30:00', createBy:'李工', updateTime:'2026-10-17 14:30:00', },
-    { id:'B013', batchNo:'100000012313', inspectType:'06', sourceDocType:'MAT_DOC', sourceDocNo:'4900000301', materialCode:'MAT-10009', materialName:'甘露醇辅料', sapBatch:'SAP-BT-20261012', supplierBatch:'', quantity:'100.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-16 11:00:00', createBy:'王工', updateTime:'2026-10-16 11:00:00', },
+    // ============ 以下为新增演示数据：覆盖 08 复检 / 01 采购收货 / 06 销售交货 / 05 库存转储 ============
+    { id:'B010', batchNo:'100000012310', inspectType:'08', sourceDocType:'NONE', sourceDocNo:'', materialCode:'MAT-10005', materialName:'布洛芬原料药', sapBatch:'SAP-BT-20261001', supplierBatch:'BT2026J20', quantity:'200.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-08', purposeName:'复检', status:'CRTD', statusName:'已创建', createTime:'2026-10-19 00:00:00', createBy:'复检JOB', updateTime:'2026-10-19 00:00:00', },
+    { id:'B011', batchNo:'100000012311', inspectType:'01', sourceDocType:'MAT_DOC', sourceDocNo:'4900000501', materialCode:'MAT-30001', materialName:'中转辅料-白砂糖', sapBatch:'SAP-BT-20261015', supplierBatch:'', quantity:'500.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-003', purposeCode:'QC-01', purposeName:'来料检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-18 10:00:00', createBy:'张工', updateTime:'2026-10-18 10:00:00', },
+    { id:'B012', batchNo:'100000012312', inspectType:'06', sourceDocType:'DELIVERY', sourceDocNo:'8800000123', materialCode:'MAT-10006', materialName:'维生素C原料', sapBatch:'SAP-BT-20260502', supplierBatch:'', quantity:'150.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-002', purposeCode:'QC-06', purposeName:'发货检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-17 14:30:00', createBy:'李工', updateTime:'2026-10-17 14:30:00', },
+    { id:'B013', batchNo:'100000012313', inspectType:'05', sourceDocType:'MAT_DOC', sourceDocNo:'4900000301', materialCode:'MAT-10009', materialName:'甘露醇辅料', sapBatch:'SAP-BT-20261012', supplierBatch:'', quantity:'100.000', unit:'KG', plant:'1000', plantName:'山东步长制药工厂', planNo:'IP-1000-001', purposeCode:'QC-05', purposeName:'转储收货检验', status:'CRTD', statusName:'已创建', createTime:'2026-10-16 11:00:00', createBy:'王工', updateTime:'2026-10-16 11:00:00', },
     // ============ 稳定性考察批演示数据（2026-12-04）：来源=稳定性研究取样，状态覆盖 CRTD/INSP/DEC/CLSD ============
     { id:'BS01', batchNo:'100000014401', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
       studyId:'S01', studyNo:'STB-26001', studyCond:'LT', studyCondName:'长期 25℃/60%RH', studyMonth:18,
@@ -174,8 +220,7 @@ const InspectionBatch = {
         { micCode:'STB-MIC-012', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'0.25', verdict:'合格' }
       ],
       inspectionVerdict:'passed',
-      decision:'A1', decisionDesc:'放行', decisionBy:'QA经理', decisionTime:'2026-07-25 11:00:00', qualityScore:98,
-      qtyOk:10, qtyNg:0, decisionRemarks:'0 月点各项符合规定' },
+      decision:'A1', decisionDesc:'放行', decisionBy:'QA经理', decisionTime:'2026-07-25 11:00:00', decisionRemarks:'0 月点各项符合规定' },
     { id:'BS04', batchNo:'100000014208', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', source:'stability',
       studyId:'S04', studyNo:'STB-26004', studyCond:'LT', studyCondName:'长期 25℃/60%RH', studyMonth:6,
       materialCode:'MAT-30002', materialName:'丹红注射液', sapBatch:'SAP-BT-20260301', supplierBatch:'',
@@ -194,8 +239,7 @@ const InspectionBatch = {
         { micCode:'STB-MIC-022', micName:'有关物质', micType:'quantitative', methodName:'HPLC法', unit:'%', lowerSpec:'—', upperSpec:'1.0', value:'1.12', verdict:'不合格' }
       ],
       inspectionVerdict:'failed', inspectionRemark:'有关物质 1.12% 超出限度 ≤1.0%，关联偏差 DEV-20260915-002',
-      decision:'R2', decisionDesc:'隔离待处理', decisionBy:'QA经理', decisionTime:'2026-09-26 10:30:00', qualityScore:60,
-      qtyOk:0, qtyNg:10, decisionRemarks:'有关物质超标，隔离待处理并启动偏差调查' }
+      decision:'R2', decisionDesc:'隔离待处理', decisionBy:'QA经理', decisionTime:'2026-09-26 10:30:00', decisionRemarks:'有关物质超标，隔离待处理并启动偏差调查' }
   ],
 
   // 检验计划选项（从 ipData 动态构建）
@@ -491,6 +535,7 @@ const InspectionBatch = {
           <option value="CLSD">已关闭</option>
           <option value="CANC">已取消</option>
         </select></div>
+        <button class="btn btn-sm" onclick="InspectionBatch.openInspectTypeMap()" title="MES ↔ SAP Inspection Type ↔ Lot Origin 对照表">类型码表</button>
         ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle" })}
         <!-- 更多条件：与上方条件同容器、同底色、无分隔线，独占一整行 -->
         <div id="ibMorePanel" style="display:none;width:100%;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;">
@@ -843,27 +888,22 @@ const InspectionBatch = {
 
 
     const bodyHtml = `<div style="padding:4px 0;">
-      <!-- 头部信息条 -->
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
-        <span style="font-size:18px;font-weight:700;color:var(--text);">${esc(b.batchNo)}</span>
-        <div>${statusBadge}</div>
-        <span style="color:#d1d5db;">|</span>
-        <span style="font-size:13px;color:var(--text-secondary);">计划：<span style="font-family:monospace;">${esc(b.planNo || '—')}</span></span>
-        <span style="font-size:13px;color:var(--text-secondary);">${esc(b.purposeName)}</span>
-        <span style="font-size:13px;color:var(--text-secondary);">${esc(b.plantName)}</span>
+      <!-- 摘要行：一眼抓住批号、状态、物料、数量 -->
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+        <span style="font-size:17px;font-weight:700;">${esc(b.batchNo)}</span>
+        ${statusBadge}
+        <span style="font-size:13px;color:var(--text-secondary);">${esc(b.materialCode)} ${esc(b.materialName)}</span>
+        <span style="font-size:13px;color:var(--text-secondary);">${b.quantity} ${esc(b.unit)}</span>
+        <span style="margin-left:auto;font-size:12px;color:var(--text-muted);">${esc(b.plantName)} · ${esc(b.purposeName)}</span>
       </div>
 
       ${this._isStabilityBatch(b) ? `
-      <!-- 稳定性来源批：研究上下文（2026-12-04） -->
-      <div style="display:flex;align-items:center;gap:14px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;flex-wrap:wrap;">
-        <span style="font-weight:700;color:#7e22ce;">🔬 稳定性考察批</span>
-        <span>研究：<a href="javascript:void(0)" style="color:#2563eb;font-family:monospace;" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}</a></span>
-        <span>条件：${esc(b.studyCondName || (b.studyCond === 'LT' ? '长期 25℃/60%RH' : b.studyCond === 'AC' ? '加速 40℃/75%RH' : b.studyCond || '—'))}</span>
-        <span>时间点：${esc(b.studyMonth != null ? b.studyMonth + ' 个月' : '—')}</span>
-        <button class="btn btn-sm" style="background:#7e22ce;color:#fff;border:none;" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">跳回研究</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:12px;background:#f8fafc;border:1px solid #eef1f4;border-radius:6px;font-size:12.5px;color:var(--text-secondary);">
+        <span class="badge badge-gray badge-sm">稳定性考察批</span>
+        <span>研究 <a href="javascript:void(0)" style="color:var(--primary);font-family:monospace;" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}</a> · ${esc(b.studyCondName || (b.studyCond === 'LT' ? '长期 25℃/60%RH' : b.studyCond === 'AC' ? '加速 40℃/75%RH' : b.studyCond || '—'))} · ${esc(b.studyMonth != null ? b.studyMonth + ' 个月' : '—')}</span>
+        <a href="javascript:void(0)" style="margin-left:auto;color:var(--primary);" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">跳回研究 →</a>
       </div>` : ''}
 
-      <!-- 状态追踪：当前状态 / 流转进度 / 下一步 -->
       ${this.renderStatusTrack(b)}
 
       <!-- 顶部标签页（方案A：基本信息 / 取样记录 / 结果录入 / 使用决策 / 操作流水） -->
@@ -928,23 +968,32 @@ const InspectionBatch = {
       </div>`;
     }).join('');
 
-    return `<div style="border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:13px;color:var(--text-muted);">当前状态</span>
-          <span class="badge ${meta.badge}" style="font-size:13px;padding:3px 10px;">${esc(b.statusName || meta.name)}</span>
-          ${b.status === 'CRTD' ? '<span style="font-size:12px;color:var(--text-muted);">草稿，可暂存</span>' : ''}
-        </div>
-        <div style="font-size:12px;color:var(--text-muted);">最近更新：${esc(b.updateTime || '—')}</div>
+    const nextText = meta.next
+      ? `下一步：<strong style="color:var(--text);">${esc(meta.nextLabel)}</strong>（${esc(this.getStatusMeta(meta.next).name)}）`
+      : (cancelled ? '该检验批已取消' : '已处于终态，数据只读');
+
+    return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);">
+        <span>状态：<strong style="color:var(--text);">${esc(b.statusName || meta.name)}</strong></span>
+        <span style="color:#e5e7eb;">|</span>
+        <span>${nextText}</span>
+        <span style="color:#e5e7eb;">|</span>
+        <span>最近更新：${esc(b.updateTime || '—')}</span>
+        <a href="javascript:void(0)" style="margin-left:auto;color:var(--primary);font-size:12px;" onclick="InspectionBatch._toggleStatusTrack(this)">展开流转进度 ▾</a>
       </div>
-      ${cancelled ? '' : `<div style="display:flex;align-items:flex-start;">${nodes}</div>`}
-      <div style="margin-top:14px;padding:8px 12px;background:#f8fafc;border-radius:6px;font-size:12px;color:var(--text-secondary);line-height:1.6;">
-        ${esc(meta.desc)}
-        ${meta.next
-          ? `<span style="color:var(--text-muted);">　→　下一步：</span><strong>${esc(meta.nextLabel)}</strong><span style="color:var(--text-muted);">（${esc(this.getStatusMeta(meta.next).name)}）</span>`
-          : '<span style="color:var(--text-muted);">　该检验批已处于终态，不可再推进，数据只读。</span>'}
+      <div id="ibStatusTrackDetail" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #eef1f4;">
+        ${cancelled ? '<div style="font-size:12px;color:var(--text-muted);">该检验批已取消，无流转进度。</div>' : `<div style="display:flex;align-items:flex-start;">${nodes}</div>`}
+        <div style="margin-top:10px;padding:8px 12px;background:#f8fafc;border-radius:6px;font-size:12px;color:var(--text-secondary);line-height:1.6;">${esc(meta.desc)}</div>
       </div>
     </div>`;
+  },
+
+  _toggleStatusTrack(el) {
+    const detail = document.getElementById('ibStatusTrackDetail');
+    if (!detail) return;
+    const open = detail.style.display === 'none';
+    detail.style.display = open ? 'block' : 'none';
+    el.textContent = open ? '收起流转进度 ▴' : '展开流转进度 ▾';
   },
 
   // 按状态机推进到下一状态
@@ -1036,10 +1085,20 @@ const InspectionBatch = {
   // 提取结果录入（检验特性逐行）
   _getResultRecords(b) {
     const recs = [];
-    (b.inspectionResults || []).forEach((r, i) => {
+    const push = (r, suffix, value, key) => {
       const isQuant = r.micType === 'quantitative';
       const spec = isQuant ? (r.lowerSpec + ' ~ ' + r.upperSpec + ' ' + (r.unit || '')) : (r.defaultCode || '—');
-      recs.push({ id: 'res_' + i, name: r.micName, spec: spec, value: r.value, by: b.createBy || '质检员', time: b.updateTime, status: 'valid' });
+      const mode = r.recordMode === 'single' ? '单值' : r.recordMode === 'point' ? '检验点' : '汇总';
+      recs.push({ id: 'res_' + key, name: r.micName + (suffix ? ' · ' + suffix : ''), spec, value,
+        mode, verdict: r.verdict || '—', by: r.by || b.createBy || '质检员',
+        time: r.time || b.updateTime, status: 'valid' });
+    };
+    (b.inspectionResults || []).forEach((r, i) => {
+      if (Array.isArray(r.samples) && r.samples.length) {
+        r.samples.forEach((s, si) => push(r, '样本 ' + s.no, s.value, i + '_' + si));
+        return;
+      }
+      push(r, r.point || '', r.value, i);
     });
     (b.crossPlantOps || []).filter(o => o.opType === 'inspection').forEach((o, oi) => {
       (o.results || []).forEach((r, ri) => {
@@ -1052,7 +1111,7 @@ const InspectionBatch = {
   },
 
   _getDecision(b) {
-    return { decision: b.decision, by: b.decisionBy, time: b.decisionTime, remarks: b.decisionRemarks, score: b.qualityScore };
+    return { decision: b.decision, by: b.decisionBy, time: b.decisionTime, remarks: b.decisionRemarks };
   },
 
   _renderBaseTab(b, ops) {
@@ -1092,23 +1151,34 @@ const InspectionBatch = {
     }).join('');
 
     return `
-      ${this.renderSourceInfo(b)}
-      <div style="background:#f8fafc;border-radius:8px;padding:14px 16px;margin-bottom:16px;">
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 20px;font-size:13px;">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+          <span style="font-size:13px;font-weight:600;">批次信息</span>
+          <span style="font-size:12px;color:var(--text-muted);">检验计划 ${esc(b.planNo || '—')}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px 24px;font-size:12.5px;">
           <div><span style="color:var(--text-muted);">物料编码：</span><span style="font-family:monospace;">${esc(b.materialCode)}</span></div>
-        <div><span style="color:var(--text-muted);">物料名称：</span><strong>${esc(b.materialName)}</strong></div>
+          <div><span style="color:var(--text-muted);">物料名称：</span><strong>${esc(b.materialName)}</strong></div>
           <div><span style="color:var(--text-muted);">数量：</span>${b.quantity} ${esc(b.unit)}</div>
-          <div><span style="color:var(--text-muted);">供应商批次：</span><strong style="color:#2563eb;">${esc(b.supplierBatch || '—')}</strong></div>
-          <div><span style="color:var(--text-muted);">SAP批次：</span><span style="font-family:monospace;font-size:12px;">${esc(b.sapBatch)}</span></div>
-          <div><span style="color:var(--text-muted);">来源单据：</span><span style="font-family:monospace;">${esc(b.sourceDocNo || '—')}</span></div>
+          <div><span style="color:var(--text-muted);">检验类型：</span>${esc(this.getInspectTypeName(b.inspectType) || '—')}</div>
+          <div><span style="color:var(--text-muted);">供应商批次：</span>${esc(b.supplierBatch || '—')}</div>
+          <div><span style="color:var(--text-muted);">SAP 批次：</span><span style="font-family:monospace;">${esc(b.sapBatch || '—')}</span></div>
+          <div><span style="color:var(--text-muted);">来源单据：</span>${esc(b.sourceDocNo || '—')}</div>
+          <div><span style="color:var(--text-muted);">来源方式：</span>SAP 申请检验批接口</div>
+          <div><span style="color:var(--text-muted);">绑定对象：</span>${esc((this.inspectTypeOptions.find(x => x.code === b.inspectType) || {}).bindObject || '—')}</div>
         </div>
       </div>
-      <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:10px;">检验工序清单 <span style="font-size:12px;font-weight:400;color:var(--text-muted);">（来源：检验计划 ${esc(b.planNo)} · 点击工序展开特性）</span></div>
+
+      <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px;">
+        <span style="font-size:13px;font-weight:600;">检验工序清单</span>
+        <span style="font-size:12px;color:var(--text-muted);">共 ${ops.length} 道工序 · 点击工序展开特性</span>
+      </div>
       ${ops.length ? `<table class="ib-ops-table"><thead><tr><th style="width:230px;">工序</th><th style="width:160px;">类型</th><th>工作中心</th><th>关键信息</th></tr></thead><tbody>${opRows}</tbody></table>` : '<div style="color:var(--text-muted);font-size:13px;">暂无工序数据</div>'}
-      <div style="margin-top:18px;padding:10px 16px;border:1px dashed #d1d5db;border-radius:8px;background:#fffbfb;display:flex;align-items:center;justify-content:space-between;">
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);">
+
+      <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--border);display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-muted);">
+        <label style="display:flex;align-items:center;gap:6px;">
           <input type="checkbox" id="ibDelFlag_${b.id}" ${b._deleteFlag ? 'checked' : ''} disabled onchange="InspectionBatch._toggleDeleteFlag('${b.id}', this.checked)" />
-          <span>删除标记</span>
+          删除标记
         </label>
         <button class="btn btn-ghost btn-sm" id="ibEditDel_${b.id}" onclick="InspectionBatch._toggleDelFlagEdit('${b.id}')">编辑</button>
       </div>
@@ -1162,7 +1232,8 @@ const InspectionBatch = {
         <td class="table-actions">${btn}</td>
       </tr>`;
     }).join('');
-    return `<table class="data-table"><thead><tr><th>序号</th><th>取样量</th><th>消耗(331) / 留样(311)</th><th>SAP 凭证</th><th>取样人</th><th>取样时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">共 ${recs.length} 条取样记录 · SAP 凭证仅留痕，不触发库存过账</div>
+      <table class="data-table"><thead><tr><th>序号</th><th>取样量</th><th>消耗(331) / 留样(311)</th><th>SAP 凭证</th><th>取样人</th><th>取样时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
   },
 
   _renderResultTab(b) {
@@ -1175,14 +1246,17 @@ const InspectionBatch = {
         : `<button class="btn btn-danger btn-sm" onclick="InspectionBatch._reverseRecord('${b.id}','result','${r.id}',this)">冲销</button>`;
       return `<tr class="${isRev ? 'reversed' : ''}">
         <td>${esc(r.name)}</td>
+        <td>${esc(r.mode || '汇总')}</td>
         <td>${esc(r.spec)}</td>
         <td>${esc(r.value)}</td>
+        <td><span class="badge ${r.verdict === '不合格' ? 'badge-red' : r.verdict === '合格' ? 'badge-green' : 'badge-gray'} badge-sm">${esc(r.verdict || '—')}</span></td>
         <td>${esc(r.by)}</td>
         <td>${esc(r.time) || '—'}</td>
         <td class="table-actions">${btn}</td>
       </tr>`;
     }).join('');
-    return `<table class="data-table"><thead><tr><th>检验特性</th><th>标准值</th><th>录入值</th><th>录入人</th><th>录入时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">共 ${recs.length} 条检验结果 · 判定在录入时已保存</div>
+      <table class="data-table"><thead><tr><th>检验特性</th><th>记录方式</th><th>标准值</th><th>录入值</th><th>判定</th><th>录入人</th><th>录入时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
   },
 
   _renderDecisionTab(b) {
@@ -1203,8 +1277,8 @@ const InspectionBatch = {
   },
 
   _renderFlowTab(b) {
-    let html = `<div style="background:#f8fafc;border-radius:8px;padding:14px 16px;">
-      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">📅 操作流水（审计轨迹）</div>
+    let html = `<div style="border:1px solid var(--border);border-radius:8px;padding:14px 16px;">
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;">操作流水</div>
       <div style="font-size:13px;">`;
     html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:#22c55e;margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.createTime)}</span> — 创建检验批（${esc(b.createBy)}）</div></div>`;
     if ((b.statusLog || []).length) {
@@ -1214,7 +1288,7 @@ const InspectionBatch = {
     } else if (b.status !== 'CRTD') {
       html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:#eab308;margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.updateTime)}</span> — 状态更新为"${esc(b.statusName)}"</div></div>`;
     }
-    if (b.decisionTime) html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:${(b.decision || '').startsWith('A') ? '#22c55e' : '#dc2626'};margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.decisionTime)}</span> — 决策：<strong>${esc(b.decision || '')} ${esc(b.decisionDesc || '')}</strong>（${esc(b.decisionBy || '')}）${b.qualityScore != null ? ` — 得分：${b.qualityScore}分` : ''}</div></div>`;
+    if (b.decisionTime) html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:${(b.decision || '').startsWith('A') ? '#22c55e' : '#dc2626'};margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.decisionTime)}</span> — 决策：<strong>${esc(b.decision || '')} ${esc(b.decisionDesc || '')}</strong>（${esc(b.decisionBy || '')}）</div></div>`;
     if (b.closeTime) html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:#6b7280;margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.closeTime)}</span> — 已关闭归档</div></div>`;
     if (b.cancelReason) html += `<div style="display:flex;gap:12px;padding:6px 0;"><div style="width:8px;height:8px;border-radius:50%;background:#dc2626;margin-top:6px;flex-shrink:0;"></div><div><span style="color:var(--text-muted);">${esc(b.updateTime)}</span> — ${esc(b.cancelReason)}</div></div>`;
     (b._auditLog || []).forEach(l => {
@@ -1587,54 +1661,231 @@ const InspectionBatch = {
     );
   },
 
+  // ==================== 结果录入辅助（三种记录方式） ====================
+  _modeOf(c) { return (c && IB_RESULT_MODES[c.recordMode]) ? c.recordMode : 'summary'; },
+
+  _sampleSizeOf(c) { return Math.max(1, Math.min(50, parseInt((c && c.sampleSize), 10) || 5)); },
+
+  _pointNamesOf(chars) {
+    const names = [];
+    (chars || []).forEach(c => {
+      if (this._modeOf(c) !== 'point') return;
+      String(c.pointNames || '').split(/[,，\n]/).map(s => s.trim()).filter(Boolean).forEach(p => {
+        if (names.indexOf(p) === -1) names.push(p);
+      });
+    });
+    return names.length ? names : ['检验点1'];
+  },
+
+  _specText(c) {
+    if (!c) return '—';
+    if (c.micType === 'quantitative') return `${c.lowerSpec || '—'} ~ ${c.upperSpec || '—'} ${c.unit || ''}`;
+    if (c.micType === 'qualitative') return c.defaultCode || '合格 / 不合格';
+    if (c.micType === 'description') return '文本描述';
+    return '—';
+  },
+
+  // 2026-12-05：SAP 不设独立「评估」事务——判定在结果录入时生成并随结果保存。
+  // 定性按目录代码判：defaultCode 为合格代码，其余代码为不合格；仅在推翻系统结论时才人工改判。
+  _qualCodesOf(c) {
+    const ok = (c && c.defaultCode) || '合格';
+    const map = (typeof micDefaultCodeOptions !== 'undefined') ? micDefaultCodeOptions : {};
+    const codes = (map[(c && c.codeGroup) || ''] || []).filter(x => x && x !== '（无默认）');
+    if (!codes.length) codes.push(ok, '不合格');
+    if (codes.indexOf(ok) < 0) codes.unshift(ok);
+    if (codes.indexOf('不合格') < 0) codes.push('不合格');
+    return Array.from(new Set(codes));
+  },
+
+  _qualVerdict(c, code) {
+    if (!code) return '';
+    return String(code).trim() === ((c && c.defaultCode) || '合格') ? '合格' : '不合格';
+  },
+
+  _qualResultOf(c, id) {
+    const el = document.getElementById(id);
+    const code = ((el && el.value) || '').trim();
+    const cb = document.getElementById(id + 'O');
+    const ov = document.getElementById(id + 'X');
+    const auto = this._qualVerdict(c, code);
+    const manual = (cb && cb.checked && ov && ov.value) ? ov.value : '';
+    return { code, value:code, autoVerdict:auto, verdict:manual || auto,
+      overridden:!!manual, codeGroup:c.codeGroup || '' };
+  },
+
+  _qualInputHtml(c, id) {
+    const ok = c.defaultCode || '合格';
+    const initVd = this._qualVerdict(c, ok);
+    const opts = this._qualCodesOf(c).map(x =>
+      `<option value="${esc(x)}"${x===ok?' selected':''}>${esc(x)}</option>`).join('');
+    return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <select id="${id}" style="width:132px;" data-qok="${esc(ok)}" onchange="InspectionBatch.previewVerdict(this)">
+        <option value="">请选择代码</option>${opts}
+      </select>
+      <span id="${id}V" style="font-size:11px;color:${initVd==='合格'?'#16a34a':'#dc2626'};" title="系统判定：${initVd}">${initVd}</span>
+      <label style="font-size:11px;color:var(--text-muted);white-space:nowrap;display:flex;align-items:center;gap:3px;">
+        <input type="checkbox" id="${id}O" style="margin:0;" onchange="InspectionBatch.toggleOverride(this)">推翻判定
+      </label>
+      <select id="${id}X" data-base="${id}" style="width:86px;display:none;font-size:11px;padding:3px;" onchange="InspectionBatch.previewVerdict(this)">
+        <option value="">改判为</option><option value="合格">合格</option><option value="不合格">不合格</option>
+      </select>
+    </div>`;
+  },
+
+  _verdictOf(c, val) {
+    if (!c || !String(val).trim()) return '';
+    const v = String(val).trim();
+    if (c.micType === 'quantitative') {
+      const n = parseFloat(v), lo = parseFloat(c.lowerSpec), hi = parseFloat(c.upperSpec);
+      if (isNaN(n)) return '不合格';
+      if (!isNaN(lo) && n < lo) return '不合格';
+      if (!isNaN(hi) && n > hi) return '不合格';
+      return '合格';
+    }
+    if (c.micType === 'qualitative') return this._qualVerdict(c, v);
+    return '合格';
+  },
+
+  previewVerdict(el) {
+    const base = el.dataset.base || el.id || '';
+    const span = base ? document.getElementById(base + 'V') : null;
+    if (!span) return;
+    if (el.dataset.qok !== undefined) {
+      const auto = this._qualVerdict({ defaultCode:el.dataset.qok }, el.value);
+      const cb = document.getElementById(base + 'O');
+      const ov = document.getElementById(base + 'X');
+      const manual = (cb && cb.checked && ov && ov.value) ? ov.value : '';
+      const vd = manual || auto;
+      span.textContent = vd || '—';
+      span.style.color = vd === '合格' ? '#16a34a' : vd === '不合格' ? '#dc2626' : 'var(--text-muted)';
+      span.title = manual ? `系统判定：${auto || '—'}；人工改判：${manual}` : `系统判定：${auto || '—'}`;
+      return;
+    }
+    const c = { micType:el.dataset.ctype, lowerSpec:el.dataset.lo, upperSpec:el.dataset.hi, defaultCode:el.dataset.ok };
+    const vd = this._verdictOf(c, el.value);
+    span.textContent = vd || '—';
+    span.style.color = vd === '合格' ? '#16a34a' : vd === '不合格' ? '#dc2626' : 'var(--text-muted)';
+  },
+
+  toggleOverride(cb) {
+    const base = (cb.id || '').replace(/O$/, '');
+    const ov = document.getElementById(base + 'X');
+    if (ov) {
+      ov.style.display = cb.checked ? 'inline-block' : 'none';
+      if (!cb.checked) ov.value = '';
+    }
+    const src = document.getElementById(base);
+    if (src) this.previewVerdict(src);
+  },
+
+  selectPoint(btn) {
+    const tabs = btn.parentElement;
+    tabs.querySelectorAll('.ib-point-tab').forEach(b => { b.className = 'btn btn-secondary btn-sm ib-point-tab'; });
+    btn.className = 'btn btn-primary btn-sm ib-point-tab';
+    const box = tabs.parentElement;
+    const idx = Array.from(tabs.querySelectorAll('.ib-point-tab')).indexOf(btn);
+    box.querySelectorAll('.ib-point-panel').forEach((p, i) => { p.style.display = (i === idx ? 'block' : 'none'); });
+  },
+
   openResultEntry(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return toast('检验批未找到');
     if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
 
     const plan = this._resolvePlan(b);
-    const op = (plan && plan.operations)
-      ? plan.operations.find(o => o.opNum === opNum)
-      : null;
-
+    const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
     const chars = (op && op.chars && op.chars.length > 0) ? op.chars : [];
+    if (!chars.length) { toast('该检验工序暂无检验特性，请检查检验计划配置'); return; }
 
-    if (chars.length === 0) {
-      toast('该检验工序暂无检验特性，请检查检验计划配置');
-      return;
-    }
+    const groups = {
+      summary: chars.filter(c => this._modeOf(c) === 'summary'),
+      single:  chars.filter(c => this._modeOf(c) === 'single'),
+      point:   chars.filter(c => this._modeOf(c) === 'point')
+    };
 
-    const charRows = chars.map((c, i) => {
+    // ① 汇总记录：每个特性一格
+    const summaryRows = groups.summary.map((c, i) => {
       const isQuant = c.micType === 'quantitative';
-      const typeBadge = isQuant
-        ? '<span class="badge badge-blue badge-sm">定量</span>'
-        : '<span class="badge badge-purple badge-sm">定性</span>';
-      const specText = isQuant
-        ? `${c.lowerSpec||'—'} ~ ${c.upperSpec||'—'} ${c.unit||''}`
-        : (c.defaultCode||'合格');
-
-      let inputHtml = '';
-      if (isQuant) {
-        inputHtml = `<div style="display:flex;align-items:center;gap:8px;">
-          <input type="number" id="ibCharVal_${i}" step="any" placeholder="实测值" style="width:120px;">
-          <span style="font-size:12px;color:var(--text-muted);">${c.unit||''}</span>
-        </div>`;
-      } else {
-        inputHtml = `<select id="ibCharVal_${i}" style="width:160px;">
-          <option value="">请选择</option>
-          <option value="合格">合格</option>
-          <option value="不合格">不合格</option>
-        </select>`;
-      }
-
+      const inputHtml = isQuant
+        ? `<div style="display:flex;align-items:center;gap:8px;">
+            <input type="number" id="ibCharVal_${i}" step="any" placeholder="实测值" style="width:120px;"
+              data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">
+            <span style="font-size:12px;color:var(--text-muted);">${c.unit||''}</span>
+            <span id="ibCharVal_${i}V" style="font-size:11px;color:var(--text-muted);">—</span>
+          </div>`
+        : this._qualInputHtml(c, 'ibCharVal_' + i);
       return `<tr>
         <td><span style="font-family:monospace;font-size:11px;color:#2563eb;font-weight:500;">${esc(c.micCode)}</span></td>
-        <td><strong>${esc(c.micName)}</strong> ${typeBadge}</td>
+        <td><strong>${esc(c.micName)}</strong></td>
         <td style="font-size:12px;">${esc(c.methodName)||'—'}</td>
-        <td style="font-family:monospace;font-size:12px;">${specText}</td>
+        <td style="font-family:monospace;font-size:12px;">${esc(this._specText(c))}</td>
         <td>${inputHtml}</td>
       </tr>`;
     }).join('');
+
+    // ② 单值记录：按样本量展开 N 行
+    const singleCards = groups.single.map((c, si) => {
+      const n = this._sampleSizeOf(c);
+      const isQuant = c.micType === 'quantitative';
+      const rows = Array.from({length:n}, (_, k) => {
+        const inp = isQuant
+          ? `<input type="number" id="ibSamp_${si}_${k}" step="any" placeholder="样本 ${k+1}" style="width:120px;"
+              data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
+          : this._qualInputHtml(c, `ibSamp_${si}_${k}`);
+        const vdCell = isQuant
+          ? `<span id="ibSamp_${si}_${k}V" style="font-size:11px;color:var(--text-muted);">—</span>` : '';
+        return `<tr><td style="width:70px;color:var(--text-secondary);">样本 ${k+1}</td><td>${inp}</td><td style="width:70px;">${vdCell}</td></tr>`;
+      }).join('');
+      return `<div style="border:1px solid #eef1f4;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <span style="font-family:monospace;font-size:11px;color:#2563eb;">${esc(c.micCode)}</span><b>${esc(c.micName)}</b>
+          <span style="font-size:11px;color:var(--text-muted);">样本量 n=${n}（检验计划定义） · 规格 ${esc(this._specText(c))}</span>
+        </div>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table>
+      </div>`;
+    }).join('');
+
+    // ③ 检验点 / 按件成套：左侧点列表 + 右侧整套特性
+    const pointChars = groups.point;
+    const points = this._pointNamesOf(pointChars);
+    const pointTabs = points.map((p, i) => `<button class="btn ${i===0?'btn-primary':'btn-secondary'} btn-sm ib-point-tab" onclick="InspectionBatch.selectPoint(this)">${esc(p)}</button>`).join('');
+    const pointPanels = points.map((p, pi) => {
+      const rows = pointChars.map((c, ci) => {
+        const isQuant = c.micType === 'quantitative';
+        const inp = isQuant
+          ? `<input type="number" id="ibPt_${pi}_${ci}" step="any" placeholder="实测值" style="width:130px;" data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
+          : this._qualInputHtml(c, `ibPt_${pi}_${ci}`);
+        const vdCell = isQuant
+          ? `<span id="ibPt_${pi}_${ci}V" style="font-size:11px;color:var(--text-muted);">—</span>` : '';
+        return `<tr>
+          <td style="font-family:monospace;font-size:11px;color:#2563eb;">${esc(c.micCode)}</td>
+          <td><b>${esc(c.micName)}</b></td>
+          <td style="font-family:monospace;font-size:12px;">${esc(this._specText(c))}</td>
+          <td>${inp}</td>
+          <td style="width:70px;">${vdCell}</td>
+        </tr>`;
+      }).join('');
+      return `<div class="ib-point-panel" style="display:${pi===0?'block':'none'};margin-top:10px;">
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">当前检验点：<b>${esc(p)}</b> · 该点需记录 ${pointChars.length} 项特性</div>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;border:1px solid #eef1f4;">
+          <thead><tr style="background:#f8fafc;color:var(--text-secondary);"><th>MIC编码</th><th>特性</th><th>规格</th><th>实测 / 判定</th><th>自动判定</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    }).join('');
+
+    const section = (title, mode, body) => body ? `
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <b style="font-size:13px;">${title}</b>
+          <span class="badge ${IB_RESULT_MODES[mode].badge} badge-sm">${IB_RESULT_MODES[mode].label}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${IB_RESULT_MODES[mode].desc}</span>
+        </div>
+        ${body}
+      </div>` : '';
+
+    const singleCount = groups.single.reduce((n,c) => n + this._sampleSizeOf(c), 0);
+    const pointCount = pointChars.length ? points.length * pointChars.length : 0;
 
     showModal(
       `录入检验结果 — ${b.batchNo}`,
@@ -1643,19 +1894,18 @@ const InspectionBatch = {
           <div style="font-weight:600;margin-bottom:4px;">工序 ${esc(opNum)} · ${esc(op?op.opTypeName:'检验')} · ${esc(op?op.workCenterName:'—')}</div>
           <div style="color:var(--text-secondary);">检验批号：${esc(b.batchNo)} | 物料：${esc(b.materialCode)} ${esc(b.materialName)} | 计划：${esc(b.planNo)}</div>
         </div>
-        <table class="data-table" style="min-width:100%;">
-          <thead><tr>
-            <th style="width:130px;">MIC编码</th>
-            <th>MIC名称</th>
-            <th style="width:140px;">检验方法</th>
-            <th style="width:130px;">规格范围</th>
-            <th style="width:190px;">实测值</th>
-          </tr></thead>
-          <tbody>${charRows}</tbody>
-        </table>
+        ${section('汇总记录', 'summary', summaryRows ? `<table class="data-table" style="min-width:100%;"><thead><tr>
+          <th style="width:130px;">MIC编码</th><th>MIC名称</th><th style="width:140px;">检验方法</th><th style="width:130px;">规格范围</th><th style="width:220px;">实测值 / 判定</th>
+        </tr></thead><tbody>${summaryRows}</tbody></table>` : '')}
+        ${section('单值记录', 'single', singleCards)}
+        ${section('检验点 / 按件成套', 'point', pointPanels ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${pointTabs}</div>${pointPanels}` : '')}
         <div class="form-group full" style="margin-top:12px;">
           <label>备注</label>
           <input type="text" id="ibResultRemark" placeholder="可选填写备注" style="width:100%;">
+        </div>
+        <div style="background:#f8fafc;border:1px solid #eef1f4;border-radius:8px;padding:8px 14px;margin-top:12px;font-size:12px;color:var(--text-secondary);">
+          SAP 回写预估：<b style="color:#1E3A5F;">${groups.summary.length + singleCount + pointCount} 条</b>
+          （汇总 ${groups.summary.length} + 单值 ${singleCount} + 检验点 ${pointCount}）
         </div>
       </div>`,
       [
@@ -1663,7 +1913,7 @@ const InspectionBatch = {
         { text:'保存草稿', cls:'btn-secondary', action: ()=>{ toast('草稿已保存'); InspectionBatch.openDetail(batchId); } },
         { text:'提交结果', cls:'btn-primary', action: ()=>{ InspectionBatch.submitResult(batchId, opNum); } }
       ],
-      'modal-lg'
+      'modal-xl'
     );
   },
 
@@ -1686,34 +1936,96 @@ const InspectionBatch = {
     const chars = (op && op.chars) ? op.chars : [];
     const remark = (document.getElementById('ibResultRemark')?.value||'').trim();
 
-    // 收集结果
+    const groups = {
+      summary: chars.filter(c => this._modeOf(c) === 'summary'),
+      single:  chars.filter(c => this._modeOf(c) === 'single'),
+      point:   chars.filter(c => this._modeOf(c) === 'point')
+    };
+    const now = this._now();
+    const by = (window.currentUser && window.currentUser.name) || b.createBy || '质检员';
+    const baseOf = c => ({ micCode:c.micCode, micName:c.micName, micType:c.micType, methodName:c.methodName,
+      unit:c.unit, lowerSpec:c.lowerSpec, upperSpec:c.upperSpec, opNum, by, time:now });
+
+    // 按三种记录方式收集，保留规格上下文供详情展示与趋势回写
     let allValid = true;
-    const results = chars.map((c, i) => {
-      const valEl = document.getElementById('ibCharVal_' + i);
-      const val = valEl ? (valEl.value||'').trim() : '';
-      if (!val) { allValid = false; }
-      // 2026-12-04 修复：单边限度误判——只有上限或只有下限时分别比较，
-      // 空的一侧不再参与比较（parseFloat('—')=NaN 会恒判不合格）
-      let verdict;
-      if (c.micType !== 'quantitative') {
-        verdict = (val === '合格') ? '合格' : '不合格';
-      } else {
-        const v = parseFloat(val);
-        const hasLo = c.lowerSpec != null && c.lowerSpec !== '' && c.lowerSpec !== '—' && !isNaN(parseFloat(c.lowerSpec));
-        const hasHi = c.upperSpec != null && c.upperSpec !== '' && c.upperSpec !== '—' && !isNaN(parseFloat(c.upperSpec));
-        if (isNaN(v)) { verdict = '不合格'; }
-        else if (hasLo && hasHi) { verdict = (v >= parseFloat(c.lowerSpec) && v <= parseFloat(c.upperSpec)) ? '合格' : '不合格'; }
-        else if (hasLo)          { verdict = (v >= parseFloat(c.lowerSpec)) ? '合格' : '不合格'; }
-        else if (hasHi)          { verdict = (v <= parseFloat(c.upperSpec)) ? '合格' : '不合格'; }
-        else { verdict = '合格'; }
-      }
-      // 保留规格上下文，详情展示与趋势回写需要
-      return { micCode: c.micCode, micName: c.micName, micType: c.micType, methodName: c.methodName,
-        unit: c.unit, lowerSpec: c.lowerSpec, upperSpec: c.upperSpec,
-        value: val, verdict, opNum: opNum };
+    const results = [];
+
+    // ① 汇总：每个特性 1 条
+    groups.summary.forEach((c, i) => {
+      const id = 'ibCharVal_' + i;
+      const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
+      const el = document.getElementById(id);
+      const val = q ? q.code : ((el && el.value || '').trim());
+      if (!val) allValid = false;
+      const rec = Object.assign(baseOf(c), { recordMode:'summary', value:val,
+        verdict: q ? q.verdict : this._verdictOf(c, val) });
+      if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
+      results.push(rec);
     });
 
-    if (!allValid) { toast('请填写所有检验特性的实测值'); return; }
+    // ② 单值：每个样本 1 条，特性结果附带样本明细
+    groups.single.forEach((c, si) => {
+      const n = this._sampleSizeOf(c);
+      const isQuant = c.micType === 'quantitative';
+      const samples = [];
+      for (let k = 0; k < n; k++) {
+        const id = `ibSamp_${si}_${k}`;
+        const q = !isQuant ? this._qualResultOf(c, id) : null;
+        const el = document.getElementById(id);
+        const val = q ? q.code : ((el && el.value || '').trim());
+        if (!val) allValid = false;
+        const sample = { no:k+1, value:val, verdict: q ? q.verdict : this._verdictOf(c, val) };
+        if (q) Object.assign(sample, { code:q.code, autoVerdict:q.autoVerdict, overridden:q.overridden });
+        samples.push(sample);
+      }
+      const pass = samples.filter(s => s.verdict === '合格').length;
+      results.push(Object.assign(baseOf(c), {
+        recordMode:'single', sampleSize:n, samples,
+        value:`n=${n} · 合格 ${pass} / 不合格 ${n-pass}`,
+        verdict: samples.some(s => s.verdict === '不合格') ? '不合格' : '合格'
+      }));
+    });
+
+    // ③ 检验点：每个点 × 每项特性各 1 条
+    if (groups.point.length) {
+      const points = this._pointNamesOf(groups.point);
+      points.forEach((p, pi) => {
+        groups.point.forEach((c, ci) => {
+          const id = `ibPt_${pi}_${ci}`;
+          const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
+          const el = document.getElementById(id);
+          const val = q ? q.code : ((el && el.value || '').trim());
+          if (!val) allValid = false;
+          const rec = Object.assign(baseOf(c), { recordMode:'point', point:p, value:val,
+            verdict: q ? q.verdict : this._verdictOf(c, val) });
+          if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
+          results.push(rec);
+        });
+      });
+    }
+
+    if (!allValid) { toast('请填写所有检验特性 / 样本 / 检验点的实测值'); return; }
+
+    // SAP QM 回写映射（原型生成，接口字段确认后可直接按此结构回写）
+    b.sapResultWriteBack = {
+      inspectionLot: b.batchNo,
+      opNum,
+      generatedAt: now,
+      records: results.reduce((arr, r) => {
+        if (r.recordMode === 'single' && Array.isArray(r.samples)) {
+          r.samples.forEach(s => arr.push({ micCode:r.micCode, resultType:'SINGLE_VALUE',
+            point:'', sampleNo:s.no, value:s.value, verdict:s.verdict,
+            code:s.code || '', codeGroup:r.codeGroup || '', overridden:!!s.overridden }));
+        } else {
+          arr.push({ micCode:r.micCode,
+            resultType: r.recordMode === 'point' ? 'POINT_RESULT' : 'SUMMARY',
+            point: r.point || '', sampleNo: 0, value:r.value, verdict:r.verdict,
+            code:r.code || '', codeGroup:r.codeGroup || '', overridden:!!r.overridden });
+        }
+        return arr;
+      }, []),
+      note: '原型生成，待 SAP QM 接口字段确认后回写'
+    };
 
     // 2026-12-04 修复：结果按工序累积保存，不再被当前工序覆盖；
     // 全部必检工序出结果后才置为「检验完成」，否则停在「检验中」
@@ -1750,7 +2062,7 @@ const InspectionBatch = {
     b.inspectionRemark = remark;
 
     const failNote = hasFail ? ' 发现不合格项，请关注决策！' : '';
-    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`);
+    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交 · ${results.length} 条结果 / SAP 回写 ${b.sapResultWriteBack.records.length} 条！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`);
     this.init();
     InspectionBatch.openDetail(batchId);
   },
@@ -1814,38 +2126,38 @@ const InspectionBatch = {
     if (!b || b.status !== 'DONE') return toast('只有检验完成的批次才能执行决策');
 
     const results = this._getInspectionResults(b);
-    const totalQty = parseFloat(b.quantity) || 0;
     const failCount = results.filter(r => r.verdict === '不合格').length;
     const passCount = results.length - failCount;
-    // 自动计算质量得分
-    const autoScore = results.length > 0 ? Math.round((passCount / results.length) * 100) : 100;
     const verdictText = failCount > 0 ? '不合格' : '合格';
 
-    // ============ 决策依据概览表格 ============
+    // ============ 决策依据：默认只列不合格，全合格一行带过（判定已在结果录入时保存） ============
     let resultsTableHtml = '';
     if (results.length > 0) {
-      const rows = results.map((r, i) => {
-        const isQuant = r.micType === 'quantitative';
-        const isPass = r.verdict === '合格';
-        const specRange = isQuant
-          ? `${r.lowerSpec||'—'} ~ ${r.upperSpec||'—'} ${r.unit||''}`
-          : (r.upperSpec || r.defaultCode || '—');
-        const valueCell = r.value || '—';
-        return `<tr class="${isPass ? '' : 'dc-fail-row'}" style="${isPass ? '' : 'background:#f8fafc;'}">
-          <td style="font-size:12px;">${i + 1}</td>
-          <td style="font-weight:500;font-size:13px;">${esc(r.micName)}</td>
-          <td style="font-family:monospace;font-size:11px;color:var(--text-secondary);">${specRange}</td>
-          <td style="font-family:monospace;font-weight:600;font-size:13px;color:#1e293b;">${esc(valueCell)} ${isQuant?esc(r.unit||''):''}</td>
-          <td><span class="badge ${isPass?'badge-green':'badge-red'} badge-sm">${esc(r.verdict)}</span></td>
-        </tr>`;
-      }).join('');
-
-      resultsTableHtml = `<table class="data-table" style="width:100%;font-size:13px;">
-        <thead><tr>
-          <th style="width:40px;">#</th><th>特性描述</th><th style="width:140px;">规格范围</th><th style="width:130px;">实测值</th><th style="width:70px;">判定</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
+      const failResults = results.filter(r => r.verdict === '不合格');
+      if (failResults.length) {
+        const rows = failResults.map((r, i) => {
+          const isQuant = r.micType === 'quantitative';
+          const specRange = isQuant
+            ? `${r.lowerSpec||'—'} ~ ${r.upperSpec||'—'} ${r.unit||''}`
+            : (r.upperSpec || r.defaultCode || '—');
+          return `<tr style="background:#f8fafc;">
+            <td style="font-size:12px;">${i + 1}</td>
+            <td style="font-weight:500;font-size:13px;">${esc(r.micName)}</td>
+            <td style="font-family:monospace;font-size:11px;color:var(--text-secondary);">${specRange}</td>
+            <td style="font-family:monospace;font-weight:600;font-size:13px;color:#1e293b;">${esc(r.value || '—')} ${isQuant?esc(r.unit||''):''}</td>
+            <td><span class="badge badge-red badge-sm">不合格</span>${r.overridden?'<span class="badge badge-gray badge-sm" style="margin-left:4px;">人工改判</span>':''}</td>
+          </tr>`;
+        }).join('');
+        resultsTableHtml = `<table class="data-table" style="width:100%;font-size:13px;">
+          <thead><tr>
+            <th style="width:40px;">#</th><th>特性描述</th><th style="width:140px;">规格范围</th><th style="width:130px;">实测值</th><th style="width:110px;">判定</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+      } else {
+        resultsTableHtml = `<div style="padding:12px 14px;background:#f8fafc;border:1px solid #eef1f4;border-radius:6px;font-size:13px;color:var(--text-secondary);">
+          <span class="badge badge-green">${passCount}/${results.length} 合格</span><span style="margin-left:8px;">全部检验特性判定合格，未发现不合格项。</span></div>`;
+      }
     } else {
       resultsTableHtml = `<div style="text-align:center;padding:20px;color:var(--text-muted);">暂无检验结果数据</div>`;
     }
@@ -1857,26 +2169,18 @@ const InspectionBatch = {
 
     // ============ 完整弹窗 HTML ============
     const bodyHtml = `<div style="font-size:13px;color:var(--text);">
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px 28px;padding:14px 16px;background:#f8fafc;border:1px solid #eef1f4;border-radius:8px;margin-bottom:18px;">
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">检验批号</div><div style="font-family:monospace;font-weight:600;font-size:13px;">${esc(b.batchNo)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">物料号</div><div style="font-family:monospace;font-weight:600;font-size:13px;">${esc(b.materialCode)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">物料描述</div><div style="font-weight:600;font-size:13px;">${esc(b.materialName)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">供应商批次</div><div style="font-weight:600;font-size:13px;">${esc(b.supplierBatch)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">工厂</div><div style="font-size:13px;">${esc(b.plantName)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">检验类型</div><div style="font-size:13px;">${esc(b.purposeName)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">SAP批次</div><div style="font-family:monospace;font-size:12px;">${esc(b.sapBatch)}</div></div>
-        <div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:2px;">数量</div><div style="font-weight:600;font-size:13px;">${b.quantity} ${esc(b.unit)}</div></div>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px;background:#f8fafc;border:1px solid #eef1f4;border-radius:8px;margin-bottom:18px;">
+        <span style="font-family:monospace;font-weight:600;">${esc(b.batchNo)}</span>
+        <span style="color:#e5e7eb;">|</span>
+        <span>${esc(b.materialCode)} ${esc(b.materialName)}</span>
+        <span style="color:#e5e7eb;">|</span>
+        <span>${b.quantity} ${esc(b.unit)}</span>
+        <span style="color:#e5e7eb;">|</span>
+        <span class="badge ${failCount>0?'badge-red':'badge-green'}">综合判定：${verdictText}</span>
       </div>
 
       <div style="padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid #eef1f4;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div style="font-size:13px;font-weight:700;color:#1f2937;padding-left:10px;border-left:3px solid #1E3A5F;line-height:1.3;">决策依据概览 · 检验结果汇总</div>
-          <div style="font-size:12px;">
-            <span class="badge ${failCount>0?'badge-red':'badge-green'}">综合判定：${verdictText}</span>
-            <span style="margin-left:8px;color:var(--text-muted);">${passCount}/${results.length} 项合格</span>
-            ${failCount>0 ? `<span style="margin-left:4px;color:#dc2626;font-weight:600;">${failCount} 项不合格</span>` : ''}
-          </div>
-        </div>
+        <div style="font-size:13px;font-weight:700;color:#1f2937;padding-left:10px;border-left:3px solid #1E3A5F;line-height:1.3;margin-bottom:10px;">检验结果判定 <span style="font-size:11px;color:var(--text-muted);font-weight:400;">（录入时已自动判定并保存，此处不再重评）</span></div>
         ${resultsTableHtml}
       </div>
 
@@ -1892,47 +2196,14 @@ const InspectionBatch = {
           <div id="dcSuggestedAction" style="font-size:12px;color:var(--text-muted);margin-top:5px;min-height:16px;"></div>
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-weight:600;font-size:12.5px;">质量得分 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（0-100，可选）</span></label>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;">
-            <input type="range" id="dcScoreRange" min="0" max="100" value="${autoScore}" style="flex:1;"
-              oninput="document.getElementById('dcScore').value=this.value">
-            <input type="number" id="dcScore" value="${autoScore}" min="0" max="100" style="width:70px;text-align:center;font-weight:600;font-size:16px;border:1px solid #d1d5db;border-radius:6px;padding:6px;"
-              oninput="var v=parseInt(this.value)||0; if(v>100)v=100; if(v<0)v=0; this.value=v; document.getElementById('dcScoreRange').value=v;">
-          </div>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
-            系统建议：<strong>${autoScore}</strong> 分（基于 ${passCount}/${results.length} 合格率）
-          </div>
+        <div style="margin-bottom:14px;background:#f8fafc;border-radius:6px;padding:10px 12px;font-size:12.5px;color:var(--text-secondary);">
+          使用决策仅作记录，不涉及库存过账与数量分配。${this._isStabilityBatch(b) ? '稳定性批结论将同步回写研究时间点。' : ''}
         </div>
 
-        ${this._isStabilityBatch(b) ? `
-        <div style="margin-bottom:14px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:6px;padding:10px 12px;font-size:12.5px;color:#6b21a8;">
-          稳定性考察批：使用决策仅回写研究时间点结论，不涉及数量分配与库存。
-        </div>` : `
-        <div style="margin-bottom:14px;background:#f8fafc;border-radius:6px;padding:10px 12px;">
-          <div style="font-weight:600;font-size:12.5px;margin-bottom:8px;color:#1f2937;">数量分配 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（仅作决策记录，不触发库存过账 · 2026-12-04 决策）</span></div>
-          <table class="data-table" style="width:100%;font-size:13px;">
-            <thead><tr>
-              <th>数量类型</th><th style="width:100px;">批总量</th><th style="width:120px;">合格数量</th><th style="width:120px;">不合格数量</th>
-            </tr></thead>
-            <tbody>
-              <tr>
-                <td><span class="badge badge-yellow badge-sm">检验批总量</span></td>
-                <td style="font-weight:600;">${b.quantity} ${esc(b.unit)}</td>
-                <td><input type="number" id="dcQtyOk" step="any" min="0" max="${totalQty}" value="0" style="width:100px;border:1px solid #d1d5db;border-radius:6px;padding:6px;"
-                  onchange="InspectionBatch._onQtyChange('${batchId}')"></td>
-                <td><input type="number" id="dcQtyNg" step="any" min="0" max="${totalQty}" value="0" style="width:100px;border:1px solid #d1d5db;border-radius:6px;padding:6px;"
-                  onchange="InspectionBatch._onQtyChange('${batchId}')"></td>
-              </tr>
-            </tbody>
-          </table>
-          <div id="dcStockInfo" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div>
-        </div>`}
-
-        <div>
-          <label style="display:block;font-weight:600;font-size:12.5px;">备注 / 决策原因 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（可选）</span></label>
-          <textarea id="dcRemarks" rows="3" style="width:100%;resize:vertical;margin-top:6px;border:1px solid #d1d5db;border-radius:6px;padding:8px;font-family:inherit;font-size:13px;" placeholder="请输入决策原因或补充说明..."></textarea>
-        </div>
+        <details style="border-top:1px solid #eef1f4;padding-top:10px;">
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);">备注 / 决策原因（可选）</summary>
+          <textarea id="dcRemarks" rows="3" style="width:100%;resize:vertical;margin-top:8px;border:1px solid #d1d5db;border-radius:6px;padding:8px;font-family:inherit;font-size:13px;" placeholder="请输入决策原因或补充说明..."></textarea>
+        </details>
       </div>
 
       <div style="display:flex;gap:10px;justify-content:flex-end;">
@@ -1951,57 +2222,15 @@ const InspectionBatch = {
     );
   },
 
-  // 决策代码变更 → 联动更新建议动作、库存目标
+  // 决策代码变更 → 仅带出建议处置（不做数量分配、不过账）
   _onDecisionCodeChange(batchId) {
     const code = document.getElementById('dcCode')?.value || '';
     const dc = this.getDecisionCodes().find(d => d.code === code);
     const actionEl = document.getElementById('dcSuggestedAction');
-    const stockInfoEl = document.getElementById('dcStockInfo');
-    const qtyOkEl = document.getElementById('dcQtyOk');
-    const qtyNgEl = document.getElementById('dcQtyNg');
-
-    if (!dc) {
-      if (actionEl) actionEl.innerHTML = '';
-      if (stockInfoEl) stockInfoEl.innerHTML = '';
-      if (qtyOkEl) qtyOkEl.value = 0;
-      if (qtyNgEl) qtyNgEl.value = 0;
-      return;
-    }
-
-    const b = this.batchData.find(x => x.id === batchId);
-    const totalQty = parseFloat(b?.quantity) || 0;
-
-    if (actionEl) {
-      actionEl.innerHTML = `<span style="color:#1E3A5F;">建议跟进动作：<strong>${esc(dc.suggestedAction)}</strong></span>`;
-    }
-
-    // 根据决策代码自动填充数量分配（仅记录）
-    if (dc.code === 'A1' || dc.code === 'A2') {
-      if (qtyOkEl) qtyOkEl.value = totalQty;
-      if (qtyNgEl) qtyNgEl.value = 0;
-      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#1E3A5F;">建议记录：全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 记为合格（决策去向：${esc(dc.targetStock)}，仅记录不做过账）${dc.code==='A2'?'（需记录偏差）':''}</span>`;
-    } else {
-      if (qtyOkEl) qtyOkEl.value = 0;
-      if (qtyNgEl) qtyNgEl.value = totalQty;
-      if (stockInfoEl) stockInfoEl.innerHTML = `<span style="color:#dc2626;">建议记录：全部 <strong>${totalQty} ${esc(b?.unit||'')}</strong> 记为不合格（决策去向：${esc(dc.targetStock)}，仅记录不做过账）</span>`;
-    }
-  },
-
-  // 库存数量变更 → 校验总数
-  _onQtyChange(batchId) {
-    const b = this.batchData.find(x => x.id === batchId);
-    const totalQty = parseFloat(b?.quantity) || 0;
-    const ok = parseFloat(document.getElementById('dcQtyOk')?.value) || 0;
-    const ng = parseFloat(document.getElementById('dcQtyNg')?.value) || 0;
-    const sum = ok + ng;
-    const stockInfoEl = document.getElementById('dcStockInfo');
-    if (stockInfoEl) {
-      if (sum > totalQty) {
-        stockInfoEl.innerHTML = `<span style="color:#dc2626;">合格品 + 不合格品数量超过总量 ${totalQty} ${esc(b?.unit||'')}，请调整</span>`;
-      } else {
-        stockInfoEl.innerHTML = `<span style="color:var(--text-muted);">已分配：${ok} 合格 + ${ng} 不合格 = ${sum} ${esc(b?.unit||'')}${sum < totalQty ? `（剩余 ${(totalQty - sum).toFixed(3)} 未分配）` : ''}</span>`;
-      }
-    }
+    if (!actionEl) return;
+    actionEl.innerHTML = dc
+      ? `<span style="color:#1E3A5F;">建议处置：<strong>${esc(dc.suggestedAction)}</strong>${dc.targetStock ? `（去向：${esc(dc.targetStock)}，仅记录不做过账）` : ''}</span>`
+      : '';
   },
 
   // 保存决策（含二次确认对话框）
@@ -2014,19 +2243,7 @@ const InspectionBatch = {
     if (!code) { toast('请选择决策代码'); return; }
 
     const dc = this.getDecisionCodes().find(d => d.code === code);
-    const isStab = this._isStabilityBatch(b);
-    const qtyOk = parseFloat(document.getElementById('dcQtyOk')?.value) || 0;
-    const qtyNg = parseFloat(document.getElementById('dcQtyNg')?.value) || 0;
-    const totalQty = parseFloat(b.quantity) || 0;
-    const score = parseInt(document.getElementById('dcScore')?.value) || 0;
     const remarks = (document.getElementById('dcRemarks')?.value || '').trim();
-    const sum = qtyOk + qtyNg;
-
-    // 数量分配仅常规批要求（稳定性批不展示数量区，决策不影响库存）
-    if (!isStab) {
-      if (sum <= 0) { toast('请至少填写合格品或不格品数量'); return; }
-      if (sum > totalQty + 0.001) { toast(`合格品+不合格品(${sum})超过检验批总量(${totalQty})，请调整`); return; }
-    }
 
     // ========== 二次确认对话框 ==========
     const actionText = code.startsWith('A') ? '接收' : '拒绝';
@@ -2039,9 +2256,6 @@ const InspectionBatch = {
         <tr><td style="padding:6px 12px;color:var(--text-muted);width:90px;">检验批号</td><td style="padding:6px 12px;font-weight:600;font-family:monospace;color:#1e293b;">${esc(b.batchNo)}</td></tr>
         <tr><td style="padding:6px 12px;color:var(--text-muted);">决策代码</td><td style="padding:6px 12px;"><span class="badge ${code.startsWith('A')?'badge-green':'badge-red'}">${esc(code)} — ${esc(dc?.description||'')}</span></td></tr>
         <tr><td style="padding:6px 12px;color:var(--text-muted);">跟进动作</td><td style="padding:6px 12px;color:#1e293b;font-weight:500;">${esc(dc?.suggestedAction||'')}</td></tr>
-        <tr><td style="padding:6px 12px;color:var(--text-muted);">质量得分</td><td style="padding:6px 12px;font-weight:600;">${score} 分</td></tr>
-        <tr><td style="padding:6px 12px;color:var(--text-muted);">合格数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyOk} ${esc(b.unit)}（仅记录）</td></tr>
-        <tr><td style="padding:6px 12px;color:var(--text-muted);">不合格数量</td><td style="padding:6px 12px;color:#1e293b;font-weight:600;">${qtyNg > 0 ? qtyNg + ' ' + esc(b.unit) + '（仅记录）' : '—'}</td></tr>
         ${remarks ? `<tr><td style="padding:6px 12px;color:var(--text-muted);">备注</td><td style="padding:6px 12px;">${esc(remarks)}</td></tr>` : ''}
         <tr><td style="padding:6px 12px;color:var(--text-muted);">决策人</td><td style="padding:6px 12px;">质量工程师（当前用户）</td></tr>
       </table>
@@ -2054,7 +2268,7 @@ const InspectionBatch = {
         { text:'取消', cls:'btn-secondary', action: closeModal },
         { text:'确认执行', cls:'btn-primary', action: function() {
           closeModal();
-          InspectionBatch._doDecisionConfirm(batchId, code, dc, qtyOk, qtyNg, score, remarks);
+          InspectionBatch._doDecisionConfirm(batchId, code, dc, remarks);
         }}
       ],
       'modal-md'
@@ -2062,7 +2276,7 @@ const InspectionBatch = {
   },
 
   // 最终执行决策
-  _doDecisionConfirm(batchId, code, dc, qtyOk, qtyNg, score, remarks) {
+  _doDecisionConfirm(batchId, code, dc, remarks) {
     // PRD 4.1: 决策前实时校验冲销
     if (Math.random() < 0.03) {
       toast('该检验批对应的 SAP 收货凭证已被冲销，无法执行决策');
@@ -2081,9 +2295,6 @@ const InspectionBatch = {
     b.decisionBy = '质量工程师';
     b.decisionTime = now;
     b.updateTime = now;
-    b.qualityScore = score;
-    b.qtyOk = qtyOk;
-    b.qtyNg = qtyNg;
     b.decisionRemarks = remarks;
     b.decisionAction = dc.suggestedAction;
     b.targetStock = dc.targetStock;

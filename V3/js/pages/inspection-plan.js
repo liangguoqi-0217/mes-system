@@ -65,6 +65,42 @@ function esc(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&
 
 // ---- Mock 检验计划数据 ----
 const ipData = [
+  // 演示：汇总 / 单值 / 检验点三种结果记录方式在同一工序内混用（对应检验批 B003）
+  {
+    id:'IP900', code:'IP-1000-001', factory:'1000', factoryName:'1000（山东步长）',
+    materialCode:'MAT-10007', materialName:'葡萄糖原料',
+    purposeCode:'ORAL', purposeName:'口服制剂',
+    status:'active', createdBy:'张工', createdDate:'2026-05-10',
+    operations: [
+      {
+        opNum:'0010', opType:'inspection', opTypeName:'理化与外观检验',
+        workCenter:'WC-LAB-01', workCenterName:'理化实验室',
+        description:'演示汇总 / 单值 / 检验点三种记录方式',
+        chars: [
+          { micId:'MIC9001', micCode:'1000-MIC-001', micName:'pH值', micType:'quantitative',
+            methodId:'IM002', methodCode:'2001-METHOD-0002', methodName:'pH值测定法',
+            samplingPlan:'', samplingPlanName:'', unit:'pH', decimal:2,
+            upperSpec:'7.0', lowerSpec:'5.0', codeGroup:'', defaultCode:'',
+            recordMode:'summary', sampleSize:0, pointNames:'' },
+          { micId:'MIC9002', micCode:'1000-MIC-002', micName:'干燥失重', micType:'quantitative',
+            methodId:'IM003', methodCode:'2002-METHOD-0001', methodName:'干燥失重法',
+            samplingPlan:'', samplingPlanName:'', unit:'%', decimal:2,
+            upperSpec:'5.0', lowerSpec:'0', codeGroup:'', defaultCode:'',
+            recordMode:'single', sampleSize:5, pointNames:'' },
+          { micId:'MIC9003', micCode:'1000-MIC-003', micName:'外观', micType:'qualitative',
+            methodId:'IM004', methodCode:'2001-METHOD-0003', methodName:'目视检查法',
+            samplingPlan:'', samplingPlanName:'', unit:'', decimal:0,
+            upperSpec:'', lowerSpec:'', codeGroup:'CG001-外观缺陷', defaultCode:'合格',
+            recordMode:'point', sampleSize:0, pointNames:'上左,上右,下左,下右' },
+          { micId:'MIC9004', micCode:'1000-MIC-004', micName:'颜色', micType:'qualitative',
+            methodId:'IM004', methodCode:'2001-METHOD-0003', methodName:'目视比色法',
+            samplingPlan:'', samplingPlanName:'', unit:'', decimal:0,
+            upperSpec:'', lowerSpec:'', codeGroup:'CG001-外观缺陷', defaultCode:'合格',
+            recordMode:'point', sampleSize:0, pointNames:'上左,上右,下左,下右' }
+        ]
+      }
+    ]
+  },
   {
     id:'IP001', code:'2001-IP-00001', factory:'2001', factoryName:'2001（陕西步长）',
     materialCode:'MAT-10001', materialName:'阿莫西林胶囊（0.25g）',
@@ -654,6 +690,13 @@ const InspectionPlan = {
     </div>`;
   },
 
+  // 结果记录方式：决定录入弹窗的 UI 与 SAP 回写粒度
+  _recordModeOptions(cur) {
+    const mode = cur || 'summary';
+    return [['summary','汇总记录（一格）'], ['single','单值记录（按样本量）'], ['point','检验点 / 按件成套']]
+      .map(([v,l]) => `<option value="${v}"${v===mode?' selected':''}>${l}</option>`).join('');
+  },
+
   // ---- 构建单个 MIC 项（三模式共用；ro=查看只读）----
   buildSplitMicItem(ch, oi, ci, micOpts, methodOpts, spOpts, ro) {
     const isQuant = ch.micType === 'quantitative';
@@ -698,6 +741,11 @@ const InspectionPlan = {
           <div></div>
         </div>
         ${typeFields}
+        <div class="sn-field-row" style="grid-template-columns:1.4fr 0.8fr 2fr;">
+          <div><label>记录方式</label><select class="ip-char-recordmode"${dis}>${this._recordModeOptions(ch.recordMode)}</select></div>
+          <div><label>样本量（单值）</label><input type="number" class="ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"${dis}></div>
+          <div><label>检验点（逗号分隔）</label><input type="text" class="ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"${dis}></div>
+        </div>
       </div>
     </div>`;
   },
@@ -866,6 +914,11 @@ const InspectionPlan = {
           <label>默认代码</label>
           <select class="form-input ip-char-defaultcode"><option value="">— 可选 —</option>${cgCodes.map(c=>`<option value="${c}">${c}</option>`).join('')}</select>
         </div>
+      </div>
+      <div class="form-group" style="display:grid;grid-template-columns:1.4fr 0.8fr 2fr;gap:12px;margin-top:10px;">
+        <div class="form-group"><label>记录方式</label><select class="form-input ip-char-recordmode">${this._recordModeOptions(ch.recordMode)}</select></div>
+        <div class="form-group"><label>样本量（单值）</label><input type="number" class="form-input ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"></div>
+        <div class="form-group"><label>检验点（逗号分隔）</label><input type="text" class="form-input ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"></div>
       </div>
     </div>`;
   },
@@ -1055,6 +1108,9 @@ const InspectionPlan = {
           if (cgEl) cgEl.value = ch.codeGroup || '';
           const dcEl = charItem.querySelector('.ip-char-defaultcode');
           if (dcEl) dcEl.value = ch.defaultCode || '';
+          const rmEl = charItem.querySelector('.ip-char-recordmode'); if (rmEl) rmEl.value = ch.recordMode || 'summary';
+          const ssEl = charItem.querySelector('.ip-char-samplesize'); if (ssEl) ssEl.value = ch.sampleSize || 5;
+          const pnEl = charItem.querySelector('.ip-char-pointnames'); if (pnEl) pnEl.value = ch.pointNames || '';
         });
       });
     }, 20);
@@ -1145,6 +1201,9 @@ const InspectionPlan = {
           const lowerEl = charItem.querySelector('.ip-char-lower');
           const cgEl = charItem.querySelector('.ip-char-codegroup');
           const dcEl = charItem.querySelector('.ip-char-defaultcode');
+          const rmEl = charItem.querySelector('.ip-char-recordmode');
+          const ssEl = charItem.querySelector('.ip-char-samplesize');
+          const pnEl = charItem.querySelector('.ip-char-pointnames');
 
           if (!micVal) return;
           chars.push({
@@ -1162,7 +1221,10 @@ const InspectionPlan = {
             upperSpec: upperEl ? upperEl.value : '',
             lowerSpec: lowerEl ? lowerEl.value : '',
             codeGroup: cgEl ? cgEl.value : '',
-            defaultCode: dcEl ? dcEl.value : ''
+            defaultCode: dcEl ? dcEl.value : '',
+            recordMode: rmEl ? rmEl.value : 'summary',
+            sampleSize: ssEl ? (parseInt(ssEl.value,10) || 5) : 5,
+            pointNames: pnEl ? pnEl.value.trim() : ''
           });
         });
       }

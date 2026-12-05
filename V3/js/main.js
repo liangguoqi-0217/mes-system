@@ -28,35 +28,37 @@ const App = {
     {
       id:'quality-management', label:'质量管理', icon:'✅',
       // 2026-12-04（Claude 评审）：按使用频率重排——业务办理在前，主数据放最后；
+      // 2026-12-05：按用户确认的目录命名调整——检验与异常 / 留样 / 稳定性 / 质量主数据；
+      // 年度考察计划在上、稳定性研究在下（两项不合并，保持先后）；SAP 术语（主检验特性/检验方法/检验计划）保留
       // 检验批管理是所有检验批（含稳定性批）唯一办理入口
       groups: [
         {
-          title:'质量检验', items: [
+          title:'检验与异常', items: [
             { id:'inspection-batch', label:'检验批管理', route:'inspection-batch' },
             { id:'quality-notification', label:'质量通知单', route:'quality-notification', pageObj:'QualityNotification' }
           ]
         },
         {
-          title:'留样管理', items: [
-            { id:'retention-record', label:'留样记录与观察', route:'retention-record', pageObj:'RetentionRecord' }
+          title:'留样', items: [
+            { id:'retention-record', label:'留样记录', route:'retention-record', pageObj:'RetentionRecord' }
           ]
         },
         {
-          title:'稳定性管理', items: [
+          title:'稳定性', items: [
             { id:'stability-annual', label:'年度考察计划', route:'stability-annual' },
             { id:'stability-plan', label:'稳定性研究', route:'stability-plan' },
-            { id:'stability-data', label:'趋势与报告', route:'stability-data' },
+            { id:'stability-data', label:'稳定性趋势', route:'stability-data' },
             { id:'stability-boxes', label:'稳定性箱台账', route:'stability-boxes', pageObj:'StabilityBoxes' }
           ]
         },
         {
           title:'质量主数据', items: [
+            { id:'defect-code', label:'质量目录', route:'defect-code' },
             { id:'inspection-char', label:'主检验特性', route:'inspection-char' },
             { id:'inspection-method', label:'检验方法', route:'inspection-method' },
             { id:'sampling-procedure', label:'取样程序', route:'sampling-procedure', pageObj:'SamplingProcedure' },
             { id:'inspection-plan', label:'检验计划', route:'inspection-plan' },
-            { id:'retention-rule', label:'留样规则', route:'retention-rule', pageObj:'RetentionRule' },
-            { id:'defect-code', label:'目录类型管理', route:'defect-code' }
+            { id:'retention-rule', label:'留样规则', route:'retention-rule', pageObj:'RetentionRule' }
           ]
         }
       ]
