@@ -989,7 +989,7 @@ const InspectionPlan = {
   },
 
   removeOperation(idx) {
-    if (this.formOps.length <= 1) { alert('至少保留一道工序'); return; }
+    if (this.formOps.length <= 1) { toast('至少保留一道工序', 'block'); return; }
     this.formOps.splice(idx, 1);
     this.rebuildSplitForm();
   },

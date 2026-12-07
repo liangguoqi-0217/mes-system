@@ -199,7 +199,8 @@ const StabilityAnnual = {
         scope: 'StabilityAnnual',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen
+        moreOpen: this.moreOpen,
+        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-annual')" }]
       })}
     </div>`;
 
@@ -246,8 +247,10 @@ const StabilityAnnual = {
       return;
     }
 
-    const start = (this.page - 1) * this.pageSize;
-    const rows = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const rows = pg.rows;
 
     el.innerHTML = `<table class="data-table" style="min-width:1500px;">
       <thead><tr>
@@ -298,10 +301,7 @@ const StabilityAnnual = {
   },
 
   renderPagination() {
-    const el = document.getElementById('saPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
+    if (!document.getElementById('saPagination')) return;
     let planBatches = 0, doneBatches = 0;
     this.filtered.forEach(p => {
       const st = this._syncedStatus(p);
@@ -309,29 +309,16 @@ const StabilityAnnual = {
       planBatches += p.batchCount;
       doneBatches += (p.studyNos || []).length;
     });
-
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条 · 计划 ${planBatches} 批 · 已立项 ${doneBatches} 批</span>
-      <button class="pagination-btn" onclick="StabilityAnnual.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityAnnual.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityAnnual.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    Pagination.render('saPagination', 'StabilityAnnual',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页',
+        extra: ` · 计划 ${planBatches} 批 · 已立项 ${doneBatches} 批` });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) {
-    this.pageSize = Number(n) || 10;
-    this.page = 1;
-    this.renderTable();
-    this.renderPagination();
-  },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); },
 
   // ==================== 查看 ====================
 
@@ -560,5 +547,28 @@ if (window.QueryVariant) {
       saOwner: '负责人', saCond: '考察条件', saStartMonth: '计划启动'
     },
     onApply: function () { StabilityAnnual.search(); }
+  });
+}
+
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('stability-annual', {
+    name: '年度考察计划', wrapper: 'saTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'planNo', i: 2, label: '计划编号', locked: true },
+      { key: 'year', i: 3, label: '年度' },
+      { key: 'material', i: 4, label: '物料' },
+      { key: 'studyType', i: 5, label: '研究类型' },
+      { key: 'plant', i: 6, label: '工厂' },
+      { key: 'batchCount', i: 7, label: '计划批次' },
+      { key: 'conds', i: 8, label: '考察条件' },
+      { key: 'months', i: 9, label: '计划时间点' },
+      { key: 'startMonth', i: 10, label: '计划启动' },
+      { key: 'owner', i: 11, label: '负责人' },
+      { key: 'status', i: 12, label: '状态' },
+      { key: 'ops', i: 13, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq']
   });
 }

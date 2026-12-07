@@ -255,10 +255,9 @@ const StabilityData = {
   },
 
   _paged(list) {
-    const pages = Math.max(1, Math.ceil(list.length / this.pageSize));
-    if (this.page > pages) this.page = pages;
-    const start = (this.page - 1) * this.pageSize;
-    return { page: list.slice(start, start + this.pageSize), start: start };
+    const pg = Pagination.slice(list, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    return { page: pg.rows, start: pg.stat.start };
   },
 
   // ---------- 页签一：样品位置 ----------
@@ -556,7 +555,7 @@ const StabilityData = {
     rows.forEach((r, i) => {
       const v = Number(r[itemKey]);
       const bad = out(v);
-      g += `<circle cx="${xi(i)}" cy="${yi(v)}" r="4.5" fill="${bad ? '#dc2626' : '#2563eb'}" stroke="#fff" stroke-width="1.5"/>`
+      g += `<circle cx="${xi(i)}" cy="${yi(v)}" r="4.5" fill="${bad ? '#dc2626' : '#2563eb'}" stroke="#fff" stroke-width="1.5" data-tip="${esc(r.point + '月 · ' + meta.name + '：' + v + (meta.unit || '') + (bad ? '（超出规格限）' : ''))}"/>`
         + `<text x="${xi(i)}" y="${yi(v) - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="${bad ? '#dc2626' : '#1e293b'}">${v}</text>`;
     });
     // 坐标轴
@@ -903,27 +902,16 @@ const StabilityData = {
   // ==================== 分页 ====================
 
   renderPagination() {
-    const el = document.getElementById('sdPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条</span>
-      <button class="pagination-btn" onclick="StabilityData.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityData.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityData.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('sdPagination')) return;
+    Pagination.render('sdPagination', 'StabilityData',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) { this.pageSize = Number(n); this.page = 1; this.renderTable(); this.renderPagination(); }
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); }
 };
 
 // 查询变式注册：「我的变式」按钮由 FilterActions 统一渲染，这里提供条件字段与回填入口

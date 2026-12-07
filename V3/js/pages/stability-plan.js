@@ -553,7 +553,8 @@ const StabilityPlan = {
         scope: 'StabilityPlan',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen
+        moreOpen: this.moreOpen,
+        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-plan')" }]
       })}
     </div>`;
   },
@@ -605,8 +606,10 @@ const StabilityPlan = {
       return;
     }
 
-    const start = (this.page - 1) * this.pageSize;
-    const rows = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const rows = pg.rows;
 
     el.innerHTML = `<table class="data-table" style="min-width:1480px;">
       <thead><tr>
@@ -667,27 +670,16 @@ const StabilityPlan = {
   },
 
   renderPagination() {
-    const el = document.getElementById('spPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条</span>
-      <button class="pagination-btn" onclick="StabilityPlan.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityPlan.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityPlan.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('spPagination')) return;
+    Pagination.render('spPagination', 'StabilityPlan',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) { this.pageSize = Number(n); this.page = 1; this.renderTable(); this.renderPagination(); },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); },
 
   // ==================== 详情弹窗 ====================
 
@@ -1140,7 +1132,7 @@ const StabilityPlan = {
       }
       x.pts.forEach(p => {
         const bad = out(p.v) || p.verdict === 'OOT' || p.verdict === 'OOS';
-        g += `<circle cx="${xi(p.m)}" cy="${yi(p.v)}" r="4.5" fill="${bad ? '#fff' : x.color}" stroke="${bad ? '#dc2626' : '#fff'}" stroke-width="${bad ? 2 : 1.5}"/>`;
+        g += `<circle cx="${xi(p.m)}" cy="${yi(p.v)}" r="4.5" fill="${bad ? '#fff' : x.color}" stroke="${bad ? '#dc2626' : '#fff'}" stroke-width="${bad ? 2 : 1.5}" data-tip="${esc(x.name + ' · ' + p.m + '月：' + p.v + (meta.unit || '') + (bad ? '（' + (p.verdict || '超出规格限') + '）' : ''))}"/>`;
         if (series.length === 1) {
           g += `<text x="${xi(p.m)}" y="${yi(p.v) - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="${bad ? '#dc2626' : '#1e293b'}">${p.v}</text>`;
         }
@@ -1978,5 +1970,26 @@ if (window.SampleLocations) {
       });
     });
     return out;
+  });
+}
+
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('stability-plan', {
+    name: '稳定性研究', wrapper: 'spTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'studyNo', i: 2, label: '研究编号', locked: true },
+      { key: 'name', i: 3, label: '研究名称' },
+      { key: 'type', i: 4, label: '类型' },
+      { key: 'material', i: 5, label: '物料 / 批次' },
+      { key: 'plant', i: 6, label: '工厂' },
+      { key: 'conds', i: 7, label: '考察条件' },
+      { key: 'progress', i: 8, label: '进度' },
+      { key: 'nextPoint', i: 9, label: '下一时间点' },
+      { key: 'status', i: 10, label: '状态' },
+      { key: 'ops', i: 11, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq']
   });
 }

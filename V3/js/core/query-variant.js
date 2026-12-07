@@ -499,12 +499,12 @@ window.QueryVariant = (function () {
   function confirmSave(pageId) {
     const nameInput = _el('qvSaveName');
     const name = nameInput ? String(nameInput.value || '').trim() : '';
-    if (!name) { alert('请输入变式名称'); return; }
+    if (!name) { toast('请输入变式名称', 'block'); return; }
     const arr = _all(pageId);
     const alive = arr.filter(v => v.source !== 'AUTO' && !v.deleted_at);
-    if (alive.some(v => v.variant_name === name)) { alert('已存在同名变式，请换一个名称'); return; }
+    if (alive.some(v => v.variant_name === name)) { toast('已存在同名变式，请换一个名称', 'block'); return; }
     if (alive.length >= MAX_VARIANTS) {
-      alert('每个页面最多保存 ' + MAX_VARIANTS + ' 个变式，请先删除不用的');
+      toast('每个页面最多保存 ' + MAX_VARIANTS + ' 个变式，请先删除不用的', 'block');
       return;
     }
     const defEl = _el('qvSaveDefault');
@@ -513,7 +513,7 @@ window.QueryVariant = (function () {
     const codeEl = _el('qvSaveCode');
     const code = (codeEl && String(codeEl.value || '').trim()) || _code(pageId);
     if (arr.some(v => !v.deleted_at && v.variant_code === code)) {
-      alert('变式编码已存在，请关闭弹窗重新打开后再保存');
+      toast('变式编码已存在，请关闭弹窗重新打开后再保存', 'block');
       return;
     }
     const rec = {

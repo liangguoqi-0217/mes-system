@@ -185,15 +185,15 @@ const MaintenanceKnowledge = {
   },
 
   viewDetail(id) {
-    alert('查看案例详情：' + id + '\n\n功能开发中...');
+    toast('查看案例详情：' + id + '\n\n功能开发中...');
   },
 
   viewSolution(id) {
-    alert('查看维修方案：' + id + '\n\n功能开发中...');
+    toast('查看维修方案：' + id + '\n\n功能开发中...');
   },
 
   createModal() {
-    alert('新建知识\n\n功能开发中...');
+    toast('新建知识\n\n功能开发中...');
   },
 
   bindEvents() {

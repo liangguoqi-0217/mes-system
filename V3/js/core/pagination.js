@@ -46,8 +46,10 @@ window.Pagination = {
   // 分页条 HTML（‹ 上一页 / 第 N / M 页 / 下一页 › / 每页条数）
   html(host, s, opts) {
     opts = opts || {};
-    const sizeOpts = this.SIZES.map(n =>
-      '<option value="' + n + '"' + (n === s.pageSize ? ' selected' : '') + '>' + n + '条</option>').join('');
+    const sizes = opts.sizes || this.SIZES;
+    const suffix = opts.sizeSuffix || '条';
+    const sizeOpts = sizes.map(n =>
+      '<option value="' + n + '"' + (n === s.pageSize ? ' selected' : '') + '>' + n + suffix + '</option>').join('');
     return '<div class="list-toolbar" style="flex-shrink:0;padding:8px 16px;">' +
       '<div class="list-info">' +
       '<span class="list-count">共 ' + (opts.total || 0) + ' ' + (opts.unit || '行') + '</span>' +

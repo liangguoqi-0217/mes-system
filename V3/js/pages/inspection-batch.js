@@ -489,7 +489,7 @@ const InspectionBatch = {
 
     this.batchData.unshift(newBatch);
     closeModal();
-    toast(`检验批 ${sapLotNo} 已创建（SAP 申请检验批接口返回批号）`);
+    toast(`检验批 ${sapLotNo} 已创建（SAP 申请检验批接口返回批号）`, 'success');
     this.init();
   },
 
@@ -536,7 +536,8 @@ const InspectionBatch = {
           <option value="CANC">已取消</option>
         </select></div>
         <button class="btn btn-sm" onclick="InspectionBatch.openInspectTypeMap()" title="MES ↔ SAP Inspection Type ↔ Lot Origin 对照表">类型码表</button>
-        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle" })}
+        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle",
+          extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('inspection-batch')" }] })}
         <!-- 更多条件：与上方条件同容器、同底色、无分隔线，独占一整行 -->
         <div id="ibMorePanel" style="display:none;width:100%;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;">
           <div class="filter-group"><label>SAP批次号</label><input type="text" id="ibSapBatch" placeholder="模糊查询"></div>
@@ -559,7 +560,7 @@ const InspectionBatch = {
     }
   },
 
-  search(silent) {
+  search(silent, keepPage) {
     const factory = document.getElementById('ibFactory')?.value||'';
     const material = (document.getElementById('ibMaterial')?.value||'').trim();
     const sapBatch = (document.getElementById('ibSapBatch')?.value||'').trim();
@@ -576,7 +577,7 @@ const InspectionBatch = {
       if (status && b.status !== status) return false;
       return true;
     });
-    this.page = 1;
+    this.page = keepPage ? this.page : 1;
     this.renderBatchTable();
     this.renderPagination();
 
@@ -605,8 +606,9 @@ const InspectionBatch = {
 
   renderTable() {
     // 2026-12-04：重绘时保留当前筛选条件（此前直接重置为全量）
+    // 2026-12-07：分页翻页走此处重绘，必须保留当前页码（search 默认会回到第 1 页）
     if (document.getElementById('ibFactory')) {
-      this.search(true);
+      this.search(true, true);
     } else {
       this.filtered = [...this.batchData];
       this.renderBatchTable();
@@ -614,8 +616,10 @@ const InspectionBatch = {
   },
 
   renderBatchTable() {
-    const start = (this.page-1)*this.pageSize;
-    const page = this.filtered.slice(start, start+this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const page = pg.rows;
     const el = document.getElementById('ibTableWrapper');
     if (!el) return;
 
@@ -694,7 +698,7 @@ const InspectionBatch = {
   notifyBlocked(id, action) {
     const b = this.batchData.find(x => x.id === id);
     const name = b ? this.getStatusMeta(b.status).name : '当前';
-    toast(`检验批 ${b ? b.batchNo : ''} 状态为「${name}」，不支持「${action}」操作`);
+    toast(`检验批 ${b ? b.batchNo : ''} 状态为「${name}」，不支持「${action}」操作`, 'block');
   },
 
   // 跳回来源稳定性研究（2026-12-04：检验批 ↔ 研究双向可达）
@@ -730,32 +734,16 @@ const InspectionBatch = {
   // ==================== 分页 ====================
 
   renderPagination() {
-    const total = this.filtered.length;
-    const totalPages = Math.ceil(total/this.pageSize)||1;
-    const el = document.getElementById('ibPagination');
-    if (!el) return;
-
-    el.innerHTML = `<div class="list-toolbar">
-      <div class="list-info"><span class="list-count">共 ${total} 条</span></div>
-      <div class="pagination">
-        <button class="pagination-btn" ${this.page<=1?'disabled':''} onclick="InspectionBatch.prevPage()">‹</button>
-        <span class="pagination-info">第 ${this.page} / ${totalPages} 页</span>
-        <button class="pagination-btn" ${this.page>=totalPages?'disabled':''} onclick="InspectionBatch.nextPage()">›</button>
-        <select class="page-size-select" onchange="InspectionBatch.changePageSize()">
-          <option value="10" ${this.pageSize===10?'selected':''}>10条</option>
-          <option value="20" ${this.pageSize===20?'selected':''}>20条</option>
-          <option value="50" ${this.pageSize===50?'selected':''}>50条</option>
-        </select>
-      </div>
-    </div>`;
+    if (!document.getElementById('ibPagination')) return;
+    Pagination.render('ibPagination', 'InspectionBatch',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条' });
   },
 
-  prevPage() { if (this.page>1) { this.page--; this.renderBatchTable(); this.renderPagination(); } },
-  nextPage() { if (this.page<Math.ceil(this.filtered.length/this.pageSize)) { this.page++; this.renderBatchTable(); this.renderPagination(); } },
-  changePageSize() {
-    const sel = document.querySelector('#ibPagination .page-size-select');
-    if (sel) { this.pageSize = parseInt(sel.value); this.page = 1; this.renderBatchTable(); this.renderPagination(); }
-  },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(v) { Pagination.setSize(this, v); this.renderPagination(); },
 
   // 检验计划选择变更 → 展示计划详情
   onPlanChange() {
@@ -875,7 +863,7 @@ const InspectionBatch = {
 
   openDetail(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
 
     const plan = this._resolvePlan(b);
     const ops = (plan && plan.operations) ? plan.operations : [
@@ -1010,7 +998,7 @@ const InspectionBatch = {
     // 2026-12-04 修复：检验中 → 检验完成 前置校验，不允许零结果直接完成检验
     if (meta.code === 'INSP' && meta.next === 'DONE') {
       if (!this._allInspOpsDone(b)) {
-        toast('尚有检验工序未录入结果，不能完成检验；请先完成结果录入');
+        toast('尚有检验工序未录入结果，不能完成检验；请先完成结果录入', 'block');
         return;
       }
     }
@@ -1335,11 +1323,11 @@ const InspectionBatch = {
 
   openSamplingForm(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
     // 终态批不可取样（2026-12-04 修正）：复测走新建 89 手工批
     if (this._isFinalStatus(b.status)) {
       const m = this.getStatusMeta(b.status);
-      toast(`检验批 ${b.batchNo} 状态为「${m.name}」，不可取样；如需复测请新建 89 手工检验批`);
+      toast(`检验批 ${b.batchNo} 状态为「${m.name}」，不可取样；如需复测请新建 89 手工检验批`, 'block');
       return;
     }
 
@@ -1492,7 +1480,7 @@ const InspectionBatch = {
 
   submitSampling(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
 
     // PRD 4.1: 实时校验冲销
     if (Math.random() < 0.03) {
@@ -1510,21 +1498,21 @@ const InspectionBatch = {
     const sourceLoc = val('ibSourceLoc');
     const targetLoc = val('ibTargetLoc');
 
-    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负'); return; }
-    if (qty <= 0) { toast('请填写消耗量或留样量'); return; }
-    if (!postDate) { toast('请选择过账日期'); return; }
-    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）'); return; }
-    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）'); return; }
+    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负', 'block'); return; }
+    if (qty <= 0) { toast('请填写消耗量或留样量', 'block'); return; }
+    if (!postDate) { toast('请选择过账日期', 'block'); return; }
+    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）', 'block'); return; }
+    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）', 'block'); return; }
 
     // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
     const need = !!(rule && rule.needSample);
     if (need && retainQty === 0 && !exempt) {
-      toast(`该物料（${b.materialCode}）按留样规则必须留样：请填写留样量，或填写豁免理由`);
+      toast(`该物料（${b.materialCode}）按留样规则必须留样：请填写留样量，或填写豁免理由`, 'block');
       return;
     }
     if (need && retainQty > 0 && Number(retainQty) < Number(rule.sampleQty)) {
-      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`);
+      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
       return;
     }
 
@@ -1583,7 +1571,7 @@ const InspectionBatch = {
       }
     }
 
-    toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次');
+    toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次', 'success');
 
     // 弹窗不关闭：清空两个业务量并重算合计，支持连续取样
     const consumeEl = document.getElementById('ibConsumeQty');
@@ -1599,8 +1587,8 @@ const InspectionBatch = {
   // 用户选择要录入结果的检验工序
   selectOpForResult(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (!b) return toast('检验批未找到', 'block');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
 
     const plan = this._resolvePlan(b);
     const allOps = (plan && plan.operations) ? plan.operations : [
@@ -1789,8 +1777,8 @@ const InspectionBatch = {
 
   openResultEntry(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (!b) return toast('检验批未找到', 'block');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
 
     const plan = this._resolvePlan(b);
     const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
@@ -1920,7 +1908,7 @@ const InspectionBatch = {
   submitResult(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return;
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许提交结果');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许提交结果', 'block');
 
     // PRD: 校验冲销
     if (Math.random() < 0.03) {
@@ -2062,7 +2050,7 @@ const InspectionBatch = {
     b.inspectionRemark = remark;
 
     const failNote = hasFail ? ' 发现不合格项，请关注决策！' : '';
-    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交 · ${results.length} 条结果 / SAP 回写 ${b.sapResultWriteBack.records.length} 条！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`);
+    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交 · ${results.length} 条结果 / SAP 回写 ${b.sapResultWriteBack.records.length} 条！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`, 'success');
     this.init();
     InspectionBatch.openDetail(batchId);
   },
@@ -2304,7 +2292,7 @@ const InspectionBatch = {
     if (this._isStabilityBatch(b) && window.StabilityPlan && StabilityPlan.writeBackFromBatch) {
       StabilityPlan.writeBackFromBatch(b);
     }
-    toast(`使用决策「${code} — ${dc.description}」已记录！检验批 ${b.batchNo} 状态已更新为"已决策"${this._isStabilityBatch(b) ? '，结论已回写稳定性研究时间点' : ''}${remarks ? '，备注已记录' : ''}`);
+    toast(`使用决策「${code} — ${dc.description}」已记录！检验批 ${b.batchNo} 状态已更新为"已决策"${this._isStabilityBatch(b) ? '，结论已回写稳定性研究时间点' : ''}${remarks ? '，备注已记录' : ''}`, 'success');
     this.init();
   },
 
@@ -2371,5 +2359,28 @@ if (window.QueryVariant) {
     textFields: ['ibMaterial', 'ibSapBatch'],
     labels: { ibFactory: '工厂', ibMaterial: '物料编码', ibSapBatch: 'SAP批次号', ibStatus: '状态' },
     onApply: function () { InspectionBatch.search(); }
+  });
+}
+
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('inspection-batch', {
+    name: '检验批管理', wrapper: 'ibTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'batchNo', i: 2, label: '检验批号', locked: true },
+      { key: 'inspType', i: 3, label: '检验类型' },
+      { key: 'sourceDoc', i: 4, label: '来源单据' },
+      { key: 'study', i: 5, label: '关联研究' },
+      { key: 'materialCode', i: 6, label: '物料编码' },
+      { key: 'materialName', i: 7, label: '物料名称' },
+      { key: 'qty', i: 8, label: '数量' },
+      { key: 'status', i: 9, label: '状态' },
+      { key: 'plant', i: 10, label: '工厂' },
+      { key: 'createBy', i: 11, label: '创建人' },
+      { key: 'createTime', i: 12, label: '创建时间' },
+      { key: 'ops', i: 13, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq', 'sourceDoc']
   });
 }

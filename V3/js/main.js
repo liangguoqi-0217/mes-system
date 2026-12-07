@@ -273,7 +273,7 @@ const App = {
       console.log('[App] init() 执行完成');
     } catch (e) {
       console.error('[App] init() 执行失败:', e);
-      alert('初始化失败: ' + e.message);
+      toast('初始化失败: ' + e.message, 'block');
     }
   },
 

@@ -268,10 +268,9 @@ const DefectCode = {
       return true;
     });
 
-    const totalPages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
-    if (this.page > totalPages) this.page = totalPages;
-    const start = (this.page - 1) * this.pageSize;
-    const page = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const page = pg.rows;
 
     const el = document.getElementById('dcTableWrapper');
     if (!el) return;
@@ -341,27 +340,16 @@ const DefectCode = {
   },
 
   renderPagination() {
-    const el = document.getElementById('dcPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 行</span>
-      <button class="pagination-btn" onclick="DefectCode.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${totalPages} 页</span>
-      <button class="pagination-btn" onclick="DefectCode.nextPage()" ${this.page >= totalPages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="DefectCode.changePageSize(this.value)">
-        ${[20, 50, 100].map(s => `<option value="${s}" ${s === this.pageSize ? 'selected' : ''}>${s}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('dcPagination')) return;
+    Pagination.render('dcPagination', 'DefectCode',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '行', sizes: [20, 50, 100], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const totalPages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < totalPages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(v) { this.pageSize = Number(v); this.page = 1; this.renderTable(); this.renderPagination(); },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(v) { Pagination.setSize(this, v); this.renderPagination(); },
 
   /* ==================== 导出（只读：仅导出当前查询结果） ==================== */
 

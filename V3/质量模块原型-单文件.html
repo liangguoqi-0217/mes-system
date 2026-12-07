@@ -111,6 +111,33 @@ body {
   padding-bottom: 1px;
 }
 
+/* ===== Toast 轻提示：info 确认 / success 成功 / block 阻断 ===== */
+.app-toast-host {
+  position: fixed; top: 72px; right: 24px; z-index: 10000;
+  display: flex; flex-direction: column; gap: 10px;
+  width: min(420px, calc(100vw - 48px)); pointer-events: none;
+}
+.app-toast {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 14px; background: var(--surface); border: 1px solid var(--border);
+  border-left: 3px solid var(--primary-lighter); border-radius: var(--radius);
+  box-shadow: var(--shadow-lg); font-size: 13px; line-height: 1.6;
+  opacity: 0; transform: translateY(-6px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.app-toast.show { opacity: 1; transform: translateY(0); }
+.app-toast-success { border-left-color: var(--success); }
+.app-toast-block { border-left-color: var(--danger); }
+.app-toast-icon { flex: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--primary-lighter); }
+.app-toast-success .app-toast-icon { color: var(--success); }
+.app-toast-block .app-toast-icon { color: var(--danger); }
+.app-toast-text { flex: 1; white-space: pre-line; word-break: break-word; color: var(--text); }
+.app-toast-close {
+  flex: 0 0 auto; border: none; background: transparent;
+  color: var(--text-muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px;
+}
+.app-toast-close:hover { color: var(--text); }
+
 /* ===== Data Table ===== */
 .data-table { width: 100%; border-collapse: collapse; min-width: 800px; }
 .data-table th {
@@ -3473,7 +3500,128 @@ const materialData = [
   window.currentUserRole = 'admin'; // 'admin' for full access, 'viewer' for read-only
 })();
 function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-function toast(msg) { alert(msg); }
+// 轻提示体系：info（确认/一般）/ success（成功）/ block（阻断），不阻塞操作
+function toast(msg, type) {
+  type = ['success', 'block', 'info'].indexOf(type) >= 0 ? type : 'info';
+  var host = document.getElementById('appToastHost');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'appToastHost';
+    host.className = 'app-toast-host';
+    document.body.appendChild(host);
+  }
+  var el = document.createElement('div');
+  el.className = 'app-toast app-toast-' + type;
+  var icon = type === 'success' ? '✓' : (type === 'block' ? '!' : 'i');
+  el.innerHTML = '<span class="app-toast-icon">' + icon + '</span>' +
+    '<span class="app-toast-text">' + esc(msg) + '</span>' +
+    '<button class="app-toast-close" title="关闭">×</button>';
+  el.querySelector('.app-toast-close').addEventListener('click', function () { el.remove(); });
+  host.appendChild(el);
+  requestAnimationFrame(function () { el.classList.add('show'); });
+  setTimeout(function () {
+    el.classList.remove('show');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+  }, type === 'block' ? 4200 : 2800);
+}
+toast.info = function (msg) { toast(msg, 'info'); };
+toast.success = function (msg) { toast(msg, 'success'); };
+toast.block = function (msg) { toast(msg, 'block'); };
+
+// 轻量悬停提示：任何带 data-tip 的元素（含 SVG 节点）自动显示 .ui-tooltip
+(function () {
+  var tip = null, active = null;
+  function ensure() {
+    if (!tip) { tip = document.createElement('div'); tip.className = 'ui-tooltip'; document.body.appendChild(tip); }
+    return tip;
+  }
+  function place(e) {
+    var t = ensure(), w = t.offsetWidth || 200, h = t.offsetHeight || 40;
+    var x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
+    if (y + h > window.innerHeight - 8) y = e.clientY - h - 14;
+    t.style.left = Math.max(8, x) + 'px';
+    t.style.top = Math.max(8, y) + 'px';
+  }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!el || el === active) return;
+    active = el;
+    var t = ensure();
+    t.textContent = el.getAttribute('data-tip') || '';
+    t.style.display = 'block';
+    t.classList.remove('above'); t.classList.add('below');
+    place(e);
+    requestAnimationFrame(function () { t.classList.add('show'); });
+  });
+  document.addEventListener('mousemove', function (e) { if (active) place(e); });
+  document.addEventListener('mouseout', function (e) {
+    if (!active) return;
+    if (e.relatedTarget && active.contains && active.contains(e.relatedTarget)) return;
+    active = null;
+    if (!tip) return;
+    tip.classList.remove('show');
+    setTimeout(function () { if (!active) tip.style.display = 'none'; }, 160);
+  });
+})();
+
+// 列偏好：宽表默认收起次要列，用户可在筛选栏「列设置」中调整（设置存本机）
+window.ColumnPrefs = {
+  pages: {},
+  register: function (pageId, cfg) {
+    this.pages[pageId] = cfg;
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('qm_colprefs_' + pageId) || 'null'); } catch (e) {}
+    cfg.hidden = Array.isArray(saved) ? saved : (cfg.defaultHidden || []).slice();
+    this.rebuild();
+  },
+  rebuild: function () {
+    var self = this, css = '';
+    Object.keys(this.pages).forEach(function (pid) {
+      var cfg = self.pages[pid];
+      (cfg.hidden || []).forEach(function (key) {
+        var col = cfg.cols.filter(function (c) { return c.key === key; })[0];
+        if (!col || col.locked) return;
+        css += '#' + cfg.wrapper + ' th:nth-child(' + col.i + '),#' + cfg.wrapper +
+          ' td:nth-child(' + col.i + '){display:none;}\n';
+      });
+    });
+    var st = document.getElementById('qmColPrefsStyle');
+    if (!st) { st = document.createElement('style'); st.id = 'qmColPrefsStyle'; document.head.appendChild(st); }
+    st.textContent = css;
+  },
+  open: function (pageId) {
+    var self = this, cfg = this.pages[pageId];
+    if (!cfg) return toast('该页面暂无列设置');
+    var html = '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px;padding:4px 0;">' +
+      cfg.cols.map(function (c) {
+        var checked = (cfg.hidden || []).indexOf(c.key) < 0;
+        return '<label style="display:flex;align-items:center;gap:8px;font-size:13px;' + (c.locked ? 'opacity:.6;' : '') + '">' +
+          '<input type="checkbox" data-col="' + c.key + '"' + (checked ? ' checked' : '') +
+          (c.locked ? ' disabled' : '') + '>' + esc(c.label) + '</label>';
+      }).join('') + '</div>' +
+      '<div style="margin-top:12px;color:var(--text-muted);font-size:12px;">默认收起次要列；「操作」列不可隐藏。设置保存在本机浏览器。</div>';
+    showModal('列设置 · ' + cfg.name, html, [
+      { text: '取消', cls: 'btn-secondary', action: closeModal },
+      { text: '恢复默认', cls: 'btn-secondary', action: function () {
+        cfg.hidden = (cfg.defaultHidden || []).slice();
+        self._save(pageId); self.rebuild(); closeModal(); toast('已恢复默认列设置', 'success');
+      } },
+      { text: '应用', cls: 'btn-primary', action: function () {
+        var boxes = document.querySelectorAll('#modalBackdrop input[data-col]'), hidden = [];
+        Array.prototype.forEach.call(boxes, function (b) {
+          var c = cfg.cols.filter(function (x) { return x.key === b.dataset.col; })[0];
+          if (c && !c.locked && !b.checked) hidden.push(c.key);
+        });
+        cfg.hidden = hidden;
+        self._save(pageId); self.rebuild(); closeModal(); toast('列设置已应用', 'success');
+      } }
+    ], 'modal-md');
+  },
+  _save: function (pageId) {
+    try { localStorage.setItem('qm_colprefs_' + pageId, JSON.stringify(this.pages[pageId].hidden || [])); } catch (e) {}
+  }
+};
 
 function getStatusBadge(status) {
   const m = { running:'运行中',standby:'待机',fault:'故障',maintenance:'维修中',stopped:'停用',scrapped:'报废' };
@@ -4595,12 +4743,12 @@ window.QueryVariant = (function () {
   function confirmSave(pageId) {
     const nameInput = _el('qvSaveName');
     const name = nameInput ? String(nameInput.value || '').trim() : '';
-    if (!name) { alert('请输入变式名称'); return; }
+    if (!name) { toast('请输入变式名称', 'block'); return; }
     const arr = _all(pageId);
     const alive = arr.filter(v => v.source !== 'AUTO' && !v.deleted_at);
-    if (alive.some(v => v.variant_name === name)) { alert('已存在同名变式，请换一个名称'); return; }
+    if (alive.some(v => v.variant_name === name)) { toast('已存在同名变式，请换一个名称', 'block'); return; }
     if (alive.length >= MAX_VARIANTS) {
-      alert('每个页面最多保存 ' + MAX_VARIANTS + ' 个变式，请先删除不用的');
+      toast('每个页面最多保存 ' + MAX_VARIANTS + ' 个变式，请先删除不用的', 'block');
       return;
     }
     const defEl = _el('qvSaveDefault');
@@ -4609,7 +4757,7 @@ window.QueryVariant = (function () {
     const codeEl = _el('qvSaveCode');
     const code = (codeEl && String(codeEl.value || '').trim()) || _code(pageId);
     if (arr.some(v => !v.deleted_at && v.variant_code === code)) {
-      alert('变式编码已存在，请关闭弹窗重新打开后再保存');
+      toast('变式编码已存在，请关闭弹窗重新打开后再保存', 'block');
       return;
     }
     const rec = {
@@ -5018,8 +5166,10 @@ window.Pagination = {
   // 分页条 HTML（‹ 上一页 / 第 N / M 页 / 下一页 › / 每页条数）
   html(host, s, opts) {
     opts = opts || {};
-    const sizeOpts = this.SIZES.map(n =>
-      '<option value="' + n + '"' + (n === s.pageSize ? ' selected' : '') + '>' + n + '条</option>').join('');
+    const sizes = opts.sizes || this.SIZES;
+    const suffix = opts.sizeSuffix || '条';
+    const sizeOpts = sizes.map(n =>
+      '<option value="' + n + '"' + (n === s.pageSize ? ' selected' : '') + '>' + n + suffix + '</option>').join('');
     return '<div class="list-toolbar" style="flex-shrink:0;padding:8px 16px;">' +
       '<div class="list-info">' +
       '<span class="list-count">共 ' + (opts.total || 0) + ' ' + (opts.unit || '行') + '</span>' +
@@ -8712,7 +8862,7 @@ const InspectionPlan = {
   },
 
   removeOperation(idx) {
-    if (this.formOps.length <= 1) { alert('至少保留一道工序'); return; }
+    if (this.formOps.length <= 1) { toast('至少保留一道工序', 'block'); return; }
     this.formOps.splice(idx, 1);
     this.rebuildSplitForm();
   },
@@ -9577,7 +9727,7 @@ const InspectionBatch = {
 
     this.batchData.unshift(newBatch);
     closeModal();
-    toast(`检验批 ${sapLotNo} 已创建（SAP 申请检验批接口返回批号）`);
+    toast(`检验批 ${sapLotNo} 已创建（SAP 申请检验批接口返回批号）`, 'success');
     this.init();
   },
 
@@ -9624,7 +9774,8 @@ const InspectionBatch = {
           <option value="CANC">已取消</option>
         </select></div>
         <button class="btn btn-sm" onclick="InspectionBatch.openInspectTypeMap()" title="MES ↔ SAP Inspection Type ↔ Lot Origin 对照表">类型码表</button>
-        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle" })}
+        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle",
+          extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('inspection-batch')" }] })}
         <!-- 更多条件：与上方条件同容器、同底色、无分隔线，独占一整行 -->
         <div id="ibMorePanel" style="display:none;width:100%;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;">
           <div class="filter-group"><label>SAP批次号</label><input type="text" id="ibSapBatch" placeholder="模糊查询"></div>
@@ -9647,7 +9798,7 @@ const InspectionBatch = {
     }
   },
 
-  search(silent) {
+  search(silent, keepPage) {
     const factory = document.getElementById('ibFactory')?.value||'';
     const material = (document.getElementById('ibMaterial')?.value||'').trim();
     const sapBatch = (document.getElementById('ibSapBatch')?.value||'').trim();
@@ -9664,7 +9815,7 @@ const InspectionBatch = {
       if (status && b.status !== status) return false;
       return true;
     });
-    this.page = 1;
+    this.page = keepPage ? this.page : 1;
     this.renderBatchTable();
     this.renderPagination();
 
@@ -9693,8 +9844,9 @@ const InspectionBatch = {
 
   renderTable() {
     // 2026-12-04：重绘时保留当前筛选条件（此前直接重置为全量）
+    // 2026-12-07：分页翻页走此处重绘，必须保留当前页码（search 默认会回到第 1 页）
     if (document.getElementById('ibFactory')) {
-      this.search(true);
+      this.search(true, true);
     } else {
       this.filtered = [...this.batchData];
       this.renderBatchTable();
@@ -9702,8 +9854,10 @@ const InspectionBatch = {
   },
 
   renderBatchTable() {
-    const start = (this.page-1)*this.pageSize;
-    const page = this.filtered.slice(start, start+this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const page = pg.rows;
     const el = document.getElementById('ibTableWrapper');
     if (!el) return;
 
@@ -9782,7 +9936,7 @@ const InspectionBatch = {
   notifyBlocked(id, action) {
     const b = this.batchData.find(x => x.id === id);
     const name = b ? this.getStatusMeta(b.status).name : '当前';
-    toast(`检验批 ${b ? b.batchNo : ''} 状态为「${name}」，不支持「${action}」操作`);
+    toast(`检验批 ${b ? b.batchNo : ''} 状态为「${name}」，不支持「${action}」操作`, 'block');
   },
 
   // 跳回来源稳定性研究（2026-12-04：检验批 ↔ 研究双向可达）
@@ -9818,32 +9972,16 @@ const InspectionBatch = {
   // ==================== 分页 ====================
 
   renderPagination() {
-    const total = this.filtered.length;
-    const totalPages = Math.ceil(total/this.pageSize)||1;
-    const el = document.getElementById('ibPagination');
-    if (!el) return;
-
-    el.innerHTML = `<div class="list-toolbar">
-      <div class="list-info"><span class="list-count">共 ${total} 条</span></div>
-      <div class="pagination">
-        <button class="pagination-btn" ${this.page<=1?'disabled':''} onclick="InspectionBatch.prevPage()">‹</button>
-        <span class="pagination-info">第 ${this.page} / ${totalPages} 页</span>
-        <button class="pagination-btn" ${this.page>=totalPages?'disabled':''} onclick="InspectionBatch.nextPage()">›</button>
-        <select class="page-size-select" onchange="InspectionBatch.changePageSize()">
-          <option value="10" ${this.pageSize===10?'selected':''}>10条</option>
-          <option value="20" ${this.pageSize===20?'selected':''}>20条</option>
-          <option value="50" ${this.pageSize===50?'selected':''}>50条</option>
-        </select>
-      </div>
-    </div>`;
+    if (!document.getElementById('ibPagination')) return;
+    Pagination.render('ibPagination', 'InspectionBatch',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条' });
   },
 
-  prevPage() { if (this.page>1) { this.page--; this.renderBatchTable(); this.renderPagination(); } },
-  nextPage() { if (this.page<Math.ceil(this.filtered.length/this.pageSize)) { this.page++; this.renderBatchTable(); this.renderPagination(); } },
-  changePageSize() {
-    const sel = document.querySelector('#ibPagination .page-size-select');
-    if (sel) { this.pageSize = parseInt(sel.value); this.page = 1; this.renderBatchTable(); this.renderPagination(); }
-  },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(v) { Pagination.setSize(this, v); this.renderPagination(); },
 
   // 检验计划选择变更 → 展示计划详情
   onPlanChange() {
@@ -9963,7 +10101,7 @@ const InspectionBatch = {
 
   openDetail(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
 
     const plan = this._resolvePlan(b);
     const ops = (plan && plan.operations) ? plan.operations : [
@@ -10098,7 +10236,7 @@ const InspectionBatch = {
     // 2026-12-04 修复：检验中 → 检验完成 前置校验，不允许零结果直接完成检验
     if (meta.code === 'INSP' && meta.next === 'DONE') {
       if (!this._allInspOpsDone(b)) {
-        toast('尚有检验工序未录入结果，不能完成检验；请先完成结果录入');
+        toast('尚有检验工序未录入结果，不能完成检验；请先完成结果录入', 'block');
         return;
       }
     }
@@ -10423,11 +10561,11 @@ const InspectionBatch = {
 
   openSamplingForm(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
     // 终态批不可取样（2026-12-04 修正）：复测走新建 89 手工批
     if (this._isFinalStatus(b.status)) {
       const m = this.getStatusMeta(b.status);
-      toast(`检验批 ${b.batchNo} 状态为「${m.name}」，不可取样；如需复测请新建 89 手工检验批`);
+      toast(`检验批 ${b.batchNo} 状态为「${m.name}」，不可取样；如需复测请新建 89 手工检验批`, 'block');
       return;
     }
 
@@ -10580,7 +10718,7 @@ const InspectionBatch = {
 
   submitSampling(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
+    if (!b) return toast('检验批未找到', 'block');
 
     // PRD 4.1: 实时校验冲销
     if (Math.random() < 0.03) {
@@ -10598,21 +10736,21 @@ const InspectionBatch = {
     const sourceLoc = val('ibSourceLoc');
     const targetLoc = val('ibTargetLoc');
 
-    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负'); return; }
-    if (qty <= 0) { toast('请填写消耗量或留样量'); return; }
-    if (!postDate) { toast('请选择过账日期'); return; }
-    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）'); return; }
-    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）'); return; }
+    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负', 'block'); return; }
+    if (qty <= 0) { toast('请填写消耗量或留样量', 'block'); return; }
+    if (!postDate) { toast('请选择过账日期', 'block'); return; }
+    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）', 'block'); return; }
+    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）', 'block'); return; }
 
     // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
     const need = !!(rule && rule.needSample);
     if (need && retainQty === 0 && !exempt) {
-      toast(`该物料（${b.materialCode}）按留样规则必须留样：请填写留样量，或填写豁免理由`);
+      toast(`该物料（${b.materialCode}）按留样规则必须留样：请填写留样量，或填写豁免理由`, 'block');
       return;
     }
     if (need && retainQty > 0 && Number(retainQty) < Number(rule.sampleQty)) {
-      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`);
+      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
       return;
     }
 
@@ -10671,7 +10809,7 @@ const InspectionBatch = {
       }
     }
 
-    toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次');
+    toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次', 'success');
 
     // 弹窗不关闭：清空两个业务量并重算合计，支持连续取样
     const consumeEl = document.getElementById('ibConsumeQty');
@@ -10687,8 +10825,8 @@ const InspectionBatch = {
   // 用户选择要录入结果的检验工序
   selectOpForResult(batchId) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (!b) return toast('检验批未找到', 'block');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
 
     const plan = this._resolvePlan(b);
     const allOps = (plan && plan.operations) ? plan.operations : [
@@ -10877,8 +11015,8 @@ const InspectionBatch = {
 
   openResultEntry(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到');
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果');
+    if (!b) return toast('检验批未找到', 'block');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
 
     const plan = this._resolvePlan(b);
     const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
@@ -11008,7 +11146,7 @@ const InspectionBatch = {
   submitResult(batchId, opNum) {
     const b = this.batchData.find(x => x.id === batchId);
     if (!b) return;
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许提交结果');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许提交结果', 'block');
 
     // PRD: 校验冲销
     if (Math.random() < 0.03) {
@@ -11150,7 +11288,7 @@ const InspectionBatch = {
     b.inspectionRemark = remark;
 
     const failNote = hasFail ? ' 发现不合格项，请关注决策！' : '';
-    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交 · ${results.length} 条结果 / SAP 回写 ${b.sapResultWriteBack.records.length} 条！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`);
+    toast(`「${esc(op ? (op.opTypeName || opNum) : opNum)}」检验结果已提交 · ${results.length} 条结果 / SAP 回写 ${b.sapResultWriteBack.records.length} 条！${allOpsDone ? '全部工序完成，判定：' : '工序判定：'}${hasFail ? '不合格' : '合格'}${failNote}`, 'success');
     this.init();
     InspectionBatch.openDetail(batchId);
   },
@@ -11392,7 +11530,7 @@ const InspectionBatch = {
     if (this._isStabilityBatch(b) && window.StabilityPlan && StabilityPlan.writeBackFromBatch) {
       StabilityPlan.writeBackFromBatch(b);
     }
-    toast(`使用决策「${code} — ${dc.description}」已记录！检验批 ${b.batchNo} 状态已更新为"已决策"${this._isStabilityBatch(b) ? '，结论已回写稳定性研究时间点' : ''}${remarks ? '，备注已记录' : ''}`);
+    toast(`使用决策「${code} — ${dc.description}」已记录！检验批 ${b.batchNo} 状态已更新为"已决策"${this._isStabilityBatch(b) ? '，结论已回写稳定性研究时间点' : ''}${remarks ? '，备注已记录' : ''}`, 'success');
     this.init();
   },
 
@@ -11459,6 +11597,29 @@ if (window.QueryVariant) {
     textFields: ['ibMaterial', 'ibSapBatch'],
     labels: { ibFactory: '工厂', ibMaterial: '物料编码', ibSapBatch: 'SAP批次号', ibStatus: '状态' },
     onApply: function () { InspectionBatch.search(); }
+  });
+}
+
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('inspection-batch', {
+    name: '检验批管理', wrapper: 'ibTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'batchNo', i: 2, label: '检验批号', locked: true },
+      { key: 'inspType', i: 3, label: '检验类型' },
+      { key: 'sourceDoc', i: 4, label: '来源单据' },
+      { key: 'study', i: 5, label: '关联研究' },
+      { key: 'materialCode', i: 6, label: '物料编码' },
+      { key: 'materialName', i: 7, label: '物料名称' },
+      { key: 'qty', i: 8, label: '数量' },
+      { key: 'status', i: 9, label: '状态' },
+      { key: 'plant', i: 10, label: '工厂' },
+      { key: 'createBy', i: 11, label: '创建人' },
+      { key: 'createTime', i: 12, label: '创建时间' },
+      { key: 'ops', i: 13, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq', 'sourceDoc']
   });
 }
 
@@ -11665,7 +11826,8 @@ const StabilityAnnual = {
         scope: 'StabilityAnnual',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen
+        moreOpen: this.moreOpen,
+        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-annual')" }]
       })}
     </div>`;
 
@@ -11712,8 +11874,10 @@ const StabilityAnnual = {
       return;
     }
 
-    const start = (this.page - 1) * this.pageSize;
-    const rows = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const rows = pg.rows;
 
     el.innerHTML = `<table class="data-table" style="min-width:1500px;">
       <thead><tr>
@@ -11764,10 +11928,7 @@ const StabilityAnnual = {
   },
 
   renderPagination() {
-    const el = document.getElementById('saPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
+    if (!document.getElementById('saPagination')) return;
     let planBatches = 0, doneBatches = 0;
     this.filtered.forEach(p => {
       const st = this._syncedStatus(p);
@@ -11775,29 +11936,16 @@ const StabilityAnnual = {
       planBatches += p.batchCount;
       doneBatches += (p.studyNos || []).length;
     });
-
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条 · 计划 ${planBatches} 批 · 已立项 ${doneBatches} 批</span>
-      <button class="pagination-btn" onclick="StabilityAnnual.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityAnnual.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityAnnual.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    Pagination.render('saPagination', 'StabilityAnnual',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页',
+        extra: ` · 计划 ${planBatches} 批 · 已立项 ${doneBatches} 批` });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) {
-    this.pageSize = Number(n) || 10;
-    this.page = 1;
-    this.renderTable();
-    this.renderPagination();
-  },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); },
 
   // ==================== 查看 ====================
 
@@ -12026,6 +12174,29 @@ if (window.QueryVariant) {
       saOwner: '负责人', saCond: '考察条件', saStartMonth: '计划启动'
     },
     onApply: function () { StabilityAnnual.search(); }
+  });
+}
+
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('stability-annual', {
+    name: '年度考察计划', wrapper: 'saTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'planNo', i: 2, label: '计划编号', locked: true },
+      { key: 'year', i: 3, label: '年度' },
+      { key: 'material', i: 4, label: '物料' },
+      { key: 'studyType', i: 5, label: '研究类型' },
+      { key: 'plant', i: 6, label: '工厂' },
+      { key: 'batchCount', i: 7, label: '计划批次' },
+      { key: 'conds', i: 8, label: '考察条件' },
+      { key: 'months', i: 9, label: '计划时间点' },
+      { key: 'startMonth', i: 10, label: '计划启动' },
+      { key: 'owner', i: 11, label: '负责人' },
+      { key: 'status', i: 12, label: '状态' },
+      { key: 'ops', i: 13, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq']
   });
 }
 
@@ -12586,7 +12757,8 @@ const StabilityPlan = {
         scope: 'StabilityPlan',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen
+        moreOpen: this.moreOpen,
+        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-plan')" }]
       })}
     </div>`;
   },
@@ -12638,8 +12810,10 @@ const StabilityPlan = {
       return;
     }
 
-    const start = (this.page - 1) * this.pageSize;
-    const rows = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const start = pg.stat.start;
+    const rows = pg.rows;
 
     el.innerHTML = `<table class="data-table" style="min-width:1480px;">
       <thead><tr>
@@ -12700,27 +12874,16 @@ const StabilityPlan = {
   },
 
   renderPagination() {
-    const el = document.getElementById('spPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条</span>
-      <button class="pagination-btn" onclick="StabilityPlan.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityPlan.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityPlan.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('spPagination')) return;
+    Pagination.render('spPagination', 'StabilityPlan',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) { this.pageSize = Number(n); this.page = 1; this.renderTable(); this.renderPagination(); },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); },
 
   // ==================== 详情弹窗 ====================
 
@@ -13173,7 +13336,7 @@ const StabilityPlan = {
       }
       x.pts.forEach(p => {
         const bad = out(p.v) || p.verdict === 'OOT' || p.verdict === 'OOS';
-        g += `<circle cx="${xi(p.m)}" cy="${yi(p.v)}" r="4.5" fill="${bad ? '#fff' : x.color}" stroke="${bad ? '#dc2626' : '#fff'}" stroke-width="${bad ? 2 : 1.5}"/>`;
+        g += `<circle cx="${xi(p.m)}" cy="${yi(p.v)}" r="4.5" fill="${bad ? '#fff' : x.color}" stroke="${bad ? '#dc2626' : '#fff'}" stroke-width="${bad ? 2 : 1.5}" data-tip="${esc(x.name + ' · ' + p.m + '月：' + p.v + (meta.unit || '') + (bad ? '（' + (p.verdict || '超出规格限') + '）' : ''))}"/>`;
         if (series.length === 1) {
           g += `<text x="${xi(p.m)}" y="${yi(p.v) - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="${bad ? '#dc2626' : '#1e293b'}">${p.v}</text>`;
         }
@@ -14014,6 +14177,27 @@ if (window.SampleLocations) {
   });
 }
 
+// 列偏好注册（2026-12-07）
+if (window.ColumnPrefs) {
+  ColumnPrefs.register('stability-plan', {
+    name: '稳定性研究', wrapper: 'spTableWrapper',
+    cols: [
+      { key: 'seq', i: 1, label: '序号' },
+      { key: 'studyNo', i: 2, label: '研究编号', locked: true },
+      { key: 'name', i: 3, label: '研究名称' },
+      { key: 'type', i: 4, label: '类型' },
+      { key: 'material', i: 5, label: '物料 / 批次' },
+      { key: 'plant', i: 6, label: '工厂' },
+      { key: 'conds', i: 7, label: '考察条件' },
+      { key: 'progress', i: 8, label: '进度' },
+      { key: 'nextPoint', i: 9, label: '下一时间点' },
+      { key: 'status', i: 10, label: '状态' },
+      { key: 'ops', i: 11, label: '操作', locked: true }
+    ],
+    defaultHidden: ['seq']
+  });
+}
+
 </script>
   <script>
 // ===== 稳定性数据与报告页面 =====
@@ -14273,10 +14457,9 @@ const StabilityData = {
   },
 
   _paged(list) {
-    const pages = Math.max(1, Math.ceil(list.length / this.pageSize));
-    if (this.page > pages) this.page = pages;
-    const start = (this.page - 1) * this.pageSize;
-    return { page: list.slice(start, start + this.pageSize), start: start };
+    const pg = Pagination.slice(list, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    return { page: pg.rows, start: pg.stat.start };
   },
 
   // ---------- 页签一：样品位置 ----------
@@ -14574,7 +14757,7 @@ const StabilityData = {
     rows.forEach((r, i) => {
       const v = Number(r[itemKey]);
       const bad = out(v);
-      g += `<circle cx="${xi(i)}" cy="${yi(v)}" r="4.5" fill="${bad ? '#dc2626' : '#2563eb'}" stroke="#fff" stroke-width="1.5"/>`
+      g += `<circle cx="${xi(i)}" cy="${yi(v)}" r="4.5" fill="${bad ? '#dc2626' : '#2563eb'}" stroke="#fff" stroke-width="1.5" data-tip="${esc(r.point + '月 · ' + meta.name + '：' + v + (meta.unit || '') + (bad ? '（超出规格限）' : ''))}"/>`
         + `<text x="${xi(i)}" y="${yi(v) - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="${bad ? '#dc2626' : '#1e293b'}">${v}</text>`;
     });
     // 坐标轴
@@ -14921,27 +15104,16 @@ const StabilityData = {
   // ==================== 分页 ====================
 
   renderPagination() {
-    const el = document.getElementById('sdPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const pages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 条</span>
-      <button class="pagination-btn" onclick="StabilityData.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${pages} 页</span>
-      <button class="pagination-btn" onclick="StabilityData.nextPage()" ${this.page >= pages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="StabilityData.changePageSize(this.value)">
-        ${[10, 20, 50].map(n => `<option value="${n}" ${n === this.pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('sdPagination')) return;
+    Pagination.render('sdPagination', 'StabilityData',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '条', sizes: [10, 20, 50], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const pages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < pages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(n) { this.pageSize = Number(n); this.page = 1; this.renderTable(); this.renderPagination(); }
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(n) { Pagination.setSize(this, n); this.renderPagination(); }
 };
 
 // 查询变式注册：「我的变式」按钮由 FilterActions 统一渲染，这里提供条件字段与回填入口
@@ -16461,10 +16633,9 @@ const DefectCode = {
       return true;
     });
 
-    const totalPages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
-    if (this.page > totalPages) this.page = totalPages;
-    const start = (this.page - 1) * this.pageSize;
-    const page = this.filtered.slice(start, start + this.pageSize);
+    const pg = Pagination.slice(this.filtered, this.page, this.pageSize);
+    this.page = pg.stat.page;
+    const page = pg.rows;
 
     const el = document.getElementById('dcTableWrapper');
     if (!el) return;
@@ -16534,27 +16705,16 @@ const DefectCode = {
   },
 
   renderPagination() {
-    const el = document.getElementById('dcPagination');
-    if (!el) return;
-    const total = this.filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / this.pageSize));
-    el.innerHTML = `<div class="pagination">
-      <span style="color:var(--text-muted);font-size:12px;margin-right:12px;">共 ${total} 行</span>
-      <button class="pagination-btn" onclick="DefectCode.prevPage()" ${this.page <= 1 ? 'disabled' : ''}>‹</button>
-      <span class="pagination-info">第 ${this.page} / ${totalPages} 页</span>
-      <button class="pagination-btn" onclick="DefectCode.nextPage()" ${this.page >= totalPages ? 'disabled' : ''}>›</button>
-      <select class="page-size-select" onchange="DefectCode.changePageSize(this.value)">
-        ${[20, 50, 100].map(s => `<option value="${s}" ${s === this.pageSize ? 'selected' : ''}>${s}条/页</option>`).join('')}
-      </select>
-    </div>`;
+    if (!document.getElementById('dcPagination')) return;
+    Pagination.render('dcPagination', 'DefectCode',
+      Pagination.stat(this.filtered.length, this.page, this.pageSize),
+      { total: this.filtered.length, unit: '行', sizes: [20, 50, 100], sizeSuffix: '条/页' });
   },
 
-  prevPage() { if (this.page > 1) { this.page--; this.renderTable(); this.renderPagination(); } },
-  nextPage() {
-    const totalPages = Math.ceil(Math.max(this.filtered.length, 1) / this.pageSize);
-    if (this.page < totalPages) { this.page++; this.renderTable(); this.renderPagination(); }
-  },
-  changePageSize(v) { this.pageSize = Number(v); this.page = 1; this.renderTable(); this.renderPagination(); },
+  totalRows() { return this.filtered.length; },
+  prevPage() { Pagination.go(this, -1); this.renderPagination(); },
+  nextPage() { Pagination.go(this, 1); this.renderPagination(); },
+  changePageSize(v) { Pagination.setSize(this, v); this.renderPagination(); },
 
   /* ==================== 导出（只读：仅导出当前查询结果） ==================== */
 
@@ -16874,7 +17034,7 @@ const App = {
       console.log('[App] init() 执行完成');
     } catch (e) {
       console.error('[App] init() 执行失败:', e);
-      alert('初始化失败: ' + e.message);
+      toast('初始化失败: ' + e.message, 'block');
     }
   },
 
