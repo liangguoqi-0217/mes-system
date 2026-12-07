@@ -8617,7 +8617,7 @@ const InspectionPlan = {
         <div class="sn-field-row" style="grid-template-columns:1.4fr 0.8fr 2fr;">
           <div><label>记录方式</label><select class="ip-char-recordmode"${dis}>${this._recordModeOptions(ch.recordMode)}</select></div>
           <div><label>样本量（单值）</label><input type="number" class="ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"${dis}></div>
-          <div><label>检验点（逗号分隔）</label><input type="text" class="ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"${dis}></div>
+          <div><label>检验点来源</label><div style="font-size:12px;color:#6b7280;line-height:1.5;">由取样时录入的<b>样品件数</b>自动生成（内部批号 + 样品序号），不在此维护${ch.pointNames ? `；旧配置「${esc(ch.pointNames)}」仅作兼容回退` : ''}</div></div>
         </div>
       </div>
     </div>`;
@@ -8791,7 +8791,7 @@ const InspectionPlan = {
       <div class="form-group" style="display:grid;grid-template-columns:1.4fr 0.8fr 2fr;gap:12px;margin-top:10px;">
         <div class="form-group"><label>记录方式</label><select class="form-input ip-char-recordmode">${this._recordModeOptions(ch.recordMode)}</select></div>
         <div class="form-group"><label>样本量（单值）</label><input type="number" class="form-input ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"></div>
-        <div class="form-group"><label>检验点（逗号分隔）</label><input type="text" class="form-input ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"></div>
+        <div class="form-group"><label>检验点来源</label><div style="font-size:12px;color:#6b7280;line-height:1.5;">由取样时录入的<b>样品件数</b>自动生成（内部批号 + 样品序号），不在此维护${ch.pointNames ? `；旧配置「${esc(ch.pointNames)}」仅作兼容回退` : ''}</div></div>
       </div>
     </div>`;
   },
@@ -9077,6 +9077,10 @@ const InspectionPlan = {
           const rmEl = charItem.querySelector('.ip-char-recordmode');
           const ssEl = charItem.querySelector('.ip-char-samplesize');
           const pnEl = charItem.querySelector('.ip-char-pointnames');
+          // 检验点不再在计划里维护（2026-12-07）；编辑保存时保留旧值仅作兼容回退
+          const oldPointNames = (this.formOps && this.formOps[oi] && this.formOps[oi].chars)
+            ? this.formOps[oi].chars[ci]
+            : null;
 
           if (!micVal) return;
           chars.push({
@@ -9097,7 +9101,7 @@ const InspectionPlan = {
             defaultCode: dcEl ? dcEl.value : '',
             recordMode: rmEl ? rmEl.value : 'summary',
             sampleSize: ssEl ? (parseInt(ssEl.value,10) || 5) : 5,
-            pointNames: pnEl ? pnEl.value.trim() : ''
+            pointNames: pnEl ? pnEl.value.trim() : (oldPointNames && oldPointNames.pointNames) || ''
           });
         });
       }
@@ -10292,6 +10296,7 @@ const InspectionBatch = {
         consumeQty: o.consumeQty != null ? Number(o.consumeQty) : null,
         retainQty: o.retainQty != null ? Number(o.retainQty) : null,
         doc331: o.doc331 || '', doc311: o.doc311 || '',
+        pointLabels: o.pointLabels || [],
         status: o.status === 'done' ? 'valid' : 'pending'
       });
     });
@@ -10448,18 +10453,20 @@ const InspectionBatch = {
         ? `${esc(r.consumeQty.toFixed ? r.consumeQty.toFixed(3) : r.consumeQty)} / ${esc(r.retainQty.toFixed ? r.retainQty.toFixed(3) : r.retainQty)}`
         : '—';
       const docs = [r.doc331 ? '331 ' + r.doc331 : '', r.doc311 ? '311 ' + r.doc311 : ''].filter(Boolean).join(' · ') || '—';
+      const pts = (r.pointLabels || []).join('、') || '—';
       return `<tr class="${isRev ? 'reversed' : ''}">
         <td>${i + 1}</td>
         <td>${esc(r.qty)} ${esc(b.unit || '')}</td>
         <td style="font-size:12px;">${split}</td>
         <td style="font-size:12px;font-family:monospace;">${esc(docs)}</td>
+        <td style="font-size:12px;">${esc(pts)}</td>
         <td>${esc(r.by)}</td>
         <td>${esc(r.time) || '—'}</td>
         <td class="table-actions">${btn}</td>
       </tr>`;
     }).join('');
-    return `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">共 ${recs.length} 条取样记录 · SAP 凭证仅留痕，不触发库存过账</div>
-      <table class="data-table"><thead><tr><th>序号</th><th>取样量</th><th>消耗(331) / 留样(311)</th><th>SAP 凭证</th><th>取样人</th><th>取样时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">共 ${recs.length} 袋取样记录 · 每袋一组 SAP 凭证（仅留痕，不触发库存过账）· 启用检验点的批按袋生成检验点</div>
+      <table class="data-table"><thead><tr><th>序号</th><th>取样量</th><th>消耗(331) / 留样(311)</th><th>SAP 凭证</th><th>检验点</th><th>取样人</th><th>取样时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`;
   },
 
   _renderResultTab(b) {
@@ -10599,6 +10606,11 @@ const InspectionBatch = {
             <label>过账日期<span class="req">*</span></label>
             <input type="date" id="ibPostDate" value="${new Date().toISOString().slice(0,10)}">
           </div>
+          <div class="form-group">
+            <label>样品件数（包/袋）<span class="req">*</span></label>
+            <input type="number" id="ibSampleCount" min="1" max="99" value="1" oninput="InspectionBatch._calcSplit()">
+            <span style="font-size:12px;color:#6b7280;">每袋生成一组 331/311 凭证与一个检验点（内部批号 + 样品序号）；常规量产批填 1</span>
+          </div>
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e5e7eb;border-left:3px solid #1E3A5F;border-radius:6px;padding:12px 14px;margin-top:12px;">
@@ -10681,17 +10693,20 @@ const InspectionBatch = {
   },
 
   // 取样总量 = 331 消耗量 + 311 留样量，自动计算、只读展示
+  // 2026-12-07：件数 N → N 组凭证 / N 个检验点，消耗量与留样量按「每袋」填写，合计乘件数
   _calcSplit() {
     const num = id => parseFloat((document.getElementById(id) || {}).value) || 0;
     const consume = num('ibConsumeQty');
     const retain = num('ibRetainQty');
-    const total = Math.max(0, consume) + Math.max(0, retain);
+    const count = Math.max(1, Math.min(99, parseInt(num('ibSampleCount'), 10) || 1));
+    const perBag = Math.max(0, consume) + Math.max(0, retain);
+    const total = perBag * count;
     const f = document.getElementById('ibSampleQty');
     if (f) f.value = total.toFixed(3);
     const hint = document.getElementById('ibSplitHint');
     if (hint) hint.textContent = total > 0
-      ? `将生成 331 消耗凭证 ${consume.toFixed(3)} / 311 留样凭证 ${retain.toFixed(3)}`
-      : '填写消耗量与留样量后自动计算取样总量';
+      ? `每袋 ${perBag.toFixed(3)} × ${count} 袋：将生成 ${count} 组 331/311 凭证（消耗 ${(consume*count).toFixed(3)} / 留样 ${(retain*count).toFixed(3)}）与 ${count} 个检验点`
+      : '填写每袋消耗量、留样量与件数后自动计算取样总量';
   },
 
   // 检验批用途 → 样品类别代码（台账 14 类口径）
@@ -10728,29 +10743,32 @@ const InspectionBatch = {
     }
 
     const val = id => ((document.getElementById(id) || {}).value || '').trim();
-    const consumeQty = parseFloat(val('ibConsumeQty')) || 0;
-    const retainQty = parseFloat(val('ibRetainQty')) || 0;
-    const qty = consumeQty + retainQty; // 取样总量由两个业务量自动汇总
+    // 2026-12-07：消耗量/留样量按「每袋」填写，件数 N → N 组 331/311 + N 个检验点
+    const consumePer = parseFloat(val('ibConsumeQty')) || 0;
+    const retainPer = parseFloat(val('ibRetainQty')) || 0;
+    const count = Math.max(1, Math.min(99, parseInt(val('ibSampleCount'), 10) || 1));
+    const perBag = consumePer + retainPer;
+    const qty = perBag * count; // 本批合计取样量
     const postDate = val('ibPostDate');
     const exempt = val('ibExempt');
     const sourceLoc = val('ibSourceLoc');
     const targetLoc = val('ibTargetLoc');
 
-    if (consumeQty < 0 || retainQty < 0) { toast('数量不能为负', 'block'); return; }
-    if (qty <= 0) { toast('请填写消耗量或留样量', 'block'); return; }
+    if (consumePer < 0 || retainPer < 0) { toast('数量不能为负', 'block'); return; }
+    if (perBag <= 0) { toast('请填写每袋消耗量或留样量', 'block'); return; }
     if (!postDate) { toast('请选择过账日期', 'block'); return; }
-    if (retainQty > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）', 'block'); return; }
-    if (retainQty > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）', 'block'); return; }
+    if (retainPer > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）', 'block'); return; }
+    if (retainPer > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）', 'block'); return; }
 
-    // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量
+    // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量（按每袋口径）
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
     const need = !!(rule && rule.needSample);
-    if (need && retainQty === 0 && !exempt) {
+    if (need && retainPer === 0 && !exempt) {
       toast(`该物料（${b.materialCode}）按留样规则必须留样：请填写留样量，或填写豁免理由`, 'block');
       return;
     }
-    if (need && retainQty > 0 && Number(retainQty) < Number(rule.sampleQty)) {
-      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
+    if (need && retainPer > 0 && Number(retainPer) < Number(rule.sampleQty)) {
+      toast(`每袋留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
       return;
     }
 
@@ -10763,17 +10781,28 @@ const InspectionBatch = {
       sourceLoc: sourceLoc, targetLoc: targetLoc
     };
 
-    // 双凭证：一次取样两笔过账，必须同时成功（任一失败则不改状态）
-    const seq = String(Date.now()).slice(-7);
-    const v331 = consumeQty > 0 ? '4900100' + seq : '';
-    const v311 = retainQty > 0 ? '4900101' + seq : '';
+    // 双凭证 × 件数：每袋一组独立的 331/311（两张独立物料凭证、可单独冲销）
+    const docs = [];
+    const pointLabels = [];
+    const stamp = Date.now();
+    for (let i = 0; i < count; i++) {
+      const seq = String(stamp + i).slice(-7);
+      docs.push({
+        v331: consumePer > 0 ? '4900100' + seq : '',
+        v311: retainPer > 0 ? '4900101' + seq : ''
+      });
+      // 内部批号 + 样品序号（用户口径：每袋独立标签）
+      pointLabels.push((b.sapBatch || b.batchNo || 'SAMPLE') + '-' + String(i + 1).padStart(2, '0'));
+    }
+    const v331 = docs[0].v331, v311 = docs[0].v311;
 
     b.updateTime = new Date().toISOString().replace('T',' ').slice(0,19);
     b.sampleQty = qty;
-    b.retainQty = retainQty;
+    b.retainQty = retainPer * count;
     b.postDate = postDate;
-    b.sapDoc331 = v331;
-    b.sapDoc311 = v311;
+    b.sapDoc331 = docs.map(d => d.v331).filter(Boolean).join('、');
+    b.sapDoc311 = docs.map(d => d.v311).filter(Boolean).join('、');
+    b.sampleCount = count;
     // 弹窗里带出并可改的留样规则值，连同两个库存地点一并保存
     b.retainRule = {
       keep: actual.keep, freq: actual.freq, times: actual.times,
@@ -10781,35 +10810,40 @@ const InspectionBatch = {
       exempt: exempt
     };
 
-    // 取样记录追加为台账行：检验批取样次数不限，状态机不参与取样（2026-11-17 简化决策）
+    // 取样记录追加为台账行：每袋一条（每袋一组凭证 + 一个检验点），检验批取样次数不限
     b.crossPlantOps = b.crossPlantOps || [];
-    b.crossPlantOps.push({
-      opNum: 'S' + String(b.crossPlantOps.filter(o => o.opType === 'sampling').length + 1).padStart(2,'0'),
-      opType: 'sampling', opTypeName: '取样',
-      workCenterName: '取样组', description: '弹窗录入取样',
-      status: 'done',
-      sampledBy: (window.currentUser && window.currentUser.name) || b.createBy || '质检员',
-      sampleTime: (postDate || '') + ' ' + new Date().toTimeString().slice(0,5),
-      sampleQty: qty.toFixed(3), consumeQty: consumeQty, retainQty: retainQty,
-      doc331: v331, doc311: v311, samplingPlanName: '—'
+    const sampleTime = (postDate || '') + ' ' + new Date().toTimeString().slice(0,5);
+    docs.forEach((d, i) => {
+      b.crossPlantOps.push({
+        opNum: 'S' + String(b.crossPlantOps.filter(o => o.opType === 'sampling').length + 1).padStart(2,'0'),
+        opType: 'sampling', opTypeName: '取样',
+        workCenterName: '取样组', description: count > 1 ? `第 ${i+1}/${count} 袋` : '弹窗录入取样',
+        status: 'done',
+        sampledBy: (window.currentUser && window.currentUser.name) || b.createBy || '质检员',
+        sampleTime: sampleTime,
+        sampleQty: perBag.toFixed(3), consumeQty: consumePer, retainQty: retainPer,
+        doc331: d.v331, doc311: d.v311, samplingPlanName: '—',
+        pointLabels: count > 1 ? [pointLabels[i]] : []  // 常规批量 1，不启用检验点
+      });
     });
 
     const parts = [];
-    if (v331) parts.push('331 凭证 ' + v331 + '（消耗 ' + consumeQty.toFixed(3) + ' ' + b.unit + '）');
-    if (v311) parts.push('311 凭证 ' + v311 + '（留样 ' + retainQty.toFixed(3) + ' ' + b.unit + '）');
+    parts.push(count + ' 袋 / ' + count + ' 组凭证');
+    if (v331) parts.push('331×' + count + '（消耗 ' + (consumePer*count).toFixed(3) + ' ' + b.unit + '）');
+    if (v311) parts.push('311×' + count + '（留样 ' + (retainPer*count).toFixed(3) + ' ' + b.unit + '）');
+    if (count > 1) parts.push('检验点 ' + pointLabels.length + ' 个：' + pointLabels.join('、'));
 
-    // 留样记录最小闭环（2026-12-04）：311 过账成功后自动生成留样记录（每次取样留样一条），
+    // 留样记录最小闭环（2026-12-04）：每袋 311 过账成功后各生成一条留样记录，
     // 规则原值 + 本次实际值落在记录上，供观察任务/销毁流程使用（GMP 225 条）
-    let retentionId = '';
-    if (retainQty > 0 && window.QmStore) {
-      const rr = QmStore.createFromSampling(b, retainQty, postDate, v311, rule, actual);
-      if (rr) {
-        retentionId = rr.id;
-        parts.push('留样记录 ' + rr.id + ' 已生成');
-      }
+    if (retainPer > 0 && window.QmStore) {
+      docs.forEach((d, i) => {
+        if (!d.v311) return;
+        const rr = QmStore.createFromSampling(b, retainPer, postDate, d.v311, rule, actual);
+        if (rr && i === 0) parts.push('留样记录 ' + rr.id + ' 等 ' + count + ' 条已生成');
+      });
     }
 
-    toast('取样完成 · ' + (parts.join(' · ') || '未产生过账') + ' · 可继续录入下一次', 'success');
+    toast('取样完成 · ' + parts.join(' · ') + ' · 可继续录入下一次', 'success');
 
     // 弹窗不关闭：清空两个业务量并重算合计，支持连续取样
     const consumeEl = document.getElementById('ibConsumeQty');
@@ -10892,8 +10926,15 @@ const InspectionBatch = {
 
   _sampleSizeOf(c) { return Math.max(1, Math.min(50, parseInt((c && c.sampleSize), 10) || 5)); },
 
-  _pointNamesOf(chars) {
+  // 检验点来源（2026-12-07 改造）：由取样时录入的样品件数生成，标签 = 内部批号 + 样品序号，
+  // 每袋一组 331/311 + 一个检验点；检验计划里不再写死点名，旧计划的 pointNames 仅作兼容回退。
+  _pointNamesOf(b, chars) {
     const names = [];
+    const recs = (b && b.crossPlantOps || []).filter(o => o.opType === 'sampling');
+    recs.forEach(o => {
+      (o.pointLabels || []).forEach(p => { if (p && names.indexOf(p) === -1) names.push(p); });
+    });
+    if (names.length) return names;
     (chars || []).forEach(c => {
       if (this._modeOf(c) !== 'point') return;
       String(c.pointNames || '').split(/[,，\n]/).map(s => s.trim()).filter(Boolean).forEach(p => {
@@ -11073,8 +11114,11 @@ const InspectionBatch = {
 
     // ③ 检验点 / 按件成套：左侧点列表 + 右侧整套特性
     const pointChars = groups.point;
-    const points = this._pointNamesOf(pointChars);
+    const points = this._pointNamesOf(b, pointChars);
     const pointTabs = points.map((p, i) => `<button class="btn ${i===0?'btn-primary':'btn-secondary'} btn-sm ib-point-tab" onclick="InspectionBatch.selectPoint(this)">${esc(p)}</button>`).join('');
+    const pointSource = (b && (b.crossPlantOps || []).some(o => o.opType === 'sampling' && (o.pointLabels || []).length))
+      ? `检验点来自本批取样录入的 ${points.length} 袋样品（内部批号 + 样品序号），每袋录一套特性`
+      : '检验点未从取样记录读取；如已取样请检查取样件数，旧计划点名仅作兼容显示';
     const pointPanels = points.map((p, pi) => {
       const rows = pointChars.map((c, ci) => {
         const isQuant = c.micType === 'quantitative';
@@ -11124,7 +11168,7 @@ const InspectionBatch = {
           <th style="width:130px;">MIC编码</th><th>MIC名称</th><th style="width:140px;">检验方法</th><th style="width:130px;">规格范围</th><th style="width:220px;">实测值 / 判定</th>
         </tr></thead><tbody>${summaryRows}</tbody></table>` : '')}
         ${section('单值记录', 'single', singleCards)}
-        ${section('检验点 / 按件成套', 'point', pointPanels ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${pointTabs}</div>${pointPanels}` : '')}
+        ${section('检验点 / 按件成套', 'point', pointPanels ? `<div style="font-size:12px;color:var(--text-secondary);background:#f8fafc;border:1px solid #eef1f4;border-radius:6px;padding:8px 12px;margin-bottom:10px;">${esc(pointSource)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${pointTabs}</div>${pointPanels}` : '')}
         <div class="form-group full" style="margin-top:12px;">
           <label>备注</label>
           <input type="text" id="ibResultRemark" placeholder="可选填写备注" style="width:100%;">
@@ -11214,7 +11258,7 @@ const InspectionBatch = {
 
     // ③ 检验点：每个点 × 每项特性各 1 条
     if (groups.point.length) {
-      const points = this._pointNamesOf(groups.point);
+      const points = this._pointNamesOf(b, groups.point);
       points.forEach((p, pi) => {
         groups.point.forEach((c, ci) => {
           const id = `ibPt_${pi}_${ci}`;

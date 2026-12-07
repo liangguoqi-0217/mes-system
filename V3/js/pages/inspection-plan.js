@@ -744,7 +744,7 @@ const InspectionPlan = {
         <div class="sn-field-row" style="grid-template-columns:1.4fr 0.8fr 2fr;">
           <div><label>记录方式</label><select class="ip-char-recordmode"${dis}>${this._recordModeOptions(ch.recordMode)}</select></div>
           <div><label>样本量（单值）</label><input type="number" class="ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"${dis}></div>
-          <div><label>检验点（逗号分隔）</label><input type="text" class="ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"${dis}></div>
+          <div><label>检验点来源</label><div style="font-size:12px;color:#6b7280;line-height:1.5;">由取样时录入的<b>样品件数</b>自动生成（内部批号 + 样品序号），不在此维护${ch.pointNames ? `；旧配置「${esc(ch.pointNames)}」仅作兼容回退` : ''}</div></div>
         </div>
       </div>
     </div>`;
@@ -918,7 +918,7 @@ const InspectionPlan = {
       <div class="form-group" style="display:grid;grid-template-columns:1.4fr 0.8fr 2fr;gap:12px;margin-top:10px;">
         <div class="form-group"><label>记录方式</label><select class="form-input ip-char-recordmode">${this._recordModeOptions(ch.recordMode)}</select></div>
         <div class="form-group"><label>样本量（单值）</label><input type="number" class="form-input ip-char-samplesize" min="1" max="50" value="${ch.sampleSize||5}"></div>
-        <div class="form-group"><label>检验点（逗号分隔）</label><input type="text" class="form-input ip-char-pointnames" value="${esc(ch.pointNames||'')}" placeholder="如：上左,上右,下左,下右"></div>
+        <div class="form-group"><label>检验点来源</label><div style="font-size:12px;color:#6b7280;line-height:1.5;">由取样时录入的<b>样品件数</b>自动生成（内部批号 + 样品序号），不在此维护${ch.pointNames ? `；旧配置「${esc(ch.pointNames)}」仅作兼容回退` : ''}</div></div>
       </div>
     </div>`;
   },
@@ -1204,6 +1204,10 @@ const InspectionPlan = {
           const rmEl = charItem.querySelector('.ip-char-recordmode');
           const ssEl = charItem.querySelector('.ip-char-samplesize');
           const pnEl = charItem.querySelector('.ip-char-pointnames');
+          // 检验点不再在计划里维护（2026-12-07）；编辑保存时保留旧值仅作兼容回退
+          const oldPointNames = (this.formOps && this.formOps[oi] && this.formOps[oi].chars)
+            ? this.formOps[oi].chars[ci]
+            : null;
 
           if (!micVal) return;
           chars.push({
@@ -1224,7 +1228,7 @@ const InspectionPlan = {
             defaultCode: dcEl ? dcEl.value : '',
             recordMode: rmEl ? rmEl.value : 'summary',
             sampleSize: ssEl ? (parseInt(ssEl.value,10) || 5) : 5,
-            pointNames: pnEl ? pnEl.value.trim() : ''
+            pointNames: pnEl ? pnEl.value.trim() : (oldPointNames && oldPointNames.pointNames) || ''
           });
         });
       }
