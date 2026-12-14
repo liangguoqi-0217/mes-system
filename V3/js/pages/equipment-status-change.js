@@ -264,7 +264,7 @@ const EquipmentStatusChange = {
       ${d.attachments.length > 0 ? `
       <div style="margin-top:16px;">
         <div class="form-section-title">附件</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">${d.attachments.map(a => `<span style="padding:4px 12px;background:var(--bg);border-radius:var(--radius-sm);font-size:12px;">📎 ${esc(a)}</span>`).join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">${d.attachments.map(a => `<span style="padding:4px 12px;background:var(--bg);border-radius:var(--radius-sm);font-size:12px;">${icon('paperclip', 12)} ${esc(a)}</span>`).join('')}</div>
       </div>` : ''}`;
 
     const footerBtns = [{ text:'关闭', cls:'btn-secondary', action: closeModal }];

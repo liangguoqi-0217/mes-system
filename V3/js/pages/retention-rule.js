@@ -112,7 +112,7 @@ const RetentionRule = {
     if (!el) return;
     const list = this.filtered();
 
-    el.innerHTML = `<table class="data-table" style="min-width:1000px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1000px;">
       <thead><tr>
         <th style="width:120px;">工厂</th>
         <th style="width:120px;">物料编码</th>

@@ -35,7 +35,7 @@ const MeasurementPoint = {
           <span style="font-size:12px;color:var(--text-muted);">静态主数据管理</span>
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-outline btn-sm" onclick="MeasurementPoint.filterByEquipment()">📋 按设备筛选</button>
+          <button class="btn btn-outline btn-sm" onclick="MeasurementPoint.filterByEquipment()">${icon('fileText', 15)} 按设备筛选</button>
           <button class="btn btn-primary btn-sm" onclick="MeasurementPoint.openAddDialog()">+ 新增测量点</button>
         </div>
       </div>

@@ -18,8 +18,7 @@ window.IB_DEMO = {
     {
       opNum: '0010', opType: 'sampling', opTypeName: '取样',
       workCenterName: 'QC 取样室',
-      description: '按常规取样方案取样',
-      samplingPlanName: 'SP-001 常规取样方案（n=20）',
+      description: '手工取样录入',
       chars: []
     },
     {

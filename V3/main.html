@@ -410,7 +410,7 @@
     <main class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="menu-toggle" id="menuToggle">☰</button>
+          <button class="menu-toggle" id="menuToggle"><svg class="qm-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
           <h1 class="topbar-title" id="topbarTitle">首页</h1>
         </div>
         <div class="topbar-right">
@@ -558,7 +558,7 @@
               (e.stack ? '<pre style="margin-top:8px;font-size:11px;white-space:pre-wrap;word-break:break-all;">' + e.stack + '</pre>' : '') +
               '</div>';
           }).join('') +
-          '<button onclick="_errors=[];location.reload()" style="margin-top:16px;padding:10px 24px;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;">🔄 刷新页面清除错误</button>' +
+          '<button onclick="_errors=[];location.reload()" style="margin-top:16px;padding:10px 24px;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;">刷新页面清除错误</button>' +
           '</div>';
       }
     };
@@ -573,6 +573,7 @@
   <script src="js/core/pagination.js"></script>
   <script src="js/core/sample-locations.js"></script>
   <script src="js/core/qm-store.js"></script>
+  <script src="js/core/icons.js"></script>
   <script src="js/pages/material-master.js"></script>
   <script src="js/pages/batch-char.js"></script>
   <script src="js/pages/equipment-master.js"></script>

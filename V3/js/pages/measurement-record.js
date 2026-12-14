@@ -138,9 +138,9 @@ const MeasurementRecord = {
     const el = document.getElementById('mrTabs');
     if (!el) return;
     el.innerHTML = `
-      <div class="tab ${this.activeTab === 'entry' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('entry')">📝 录入测量数据</div>
-      <div class="tab ${this.activeTab === 'history' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('history')">📊 历史查询与趋势</div>
-      <div class="tab ${this.activeTab === 'import' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('import')">📥 批量导入</div>
+      <div class="tab ${this.activeTab === 'entry' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('entry')">${icon('fileText', 15)} 录入测量数据</div>
+      <div class="tab ${this.activeTab === 'history' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('history')">${icon('barChart', 15)} 历史查询与趋势</div>
+      <div class="tab ${this.activeTab === 'import' ? 'active' : ''}" onclick="MeasurementRecord.switchTab('import')">${icon('download', 15)} 批量导入</div>
     `;
     this.renderAlertSummary();
   },
@@ -162,7 +162,7 @@ const MeasurementRecord = {
     if (!el) return;
     const pending = alertEventData.filter(a => a.status === 'pending').length;
     el.innerHTML = pending > 0
-      ? `<span class="badge badge-red">⚠ ${pending} 条待处理异常事件</span>
+      ? `<span class="badge badge-red">${icon('alert', 12)} ${pending} 条待处理异常事件</span>
          <button class="btn btn-sm btn-outline" onclick="MeasurementRecord.showAlerts()">查看</button>`
       : '<span style="font-size:12px;color:var(--text-muted);">✓ 无待处理异常</span>';
   },
@@ -174,7 +174,7 @@ const MeasurementRecord = {
       <div style="max-width:900px;margin:0 auto;">
         <div style="background:white;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:20px;margin-bottom:20px;">
           <div style="font-size:14px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
-            <span>📝 选择设备</span>
+            <span>${icon('fileText', 15)} 选择设备</span>
           </div>
           <div style="display:flex;gap:12px;align-items:flex-end;">
             <div class="form-group" style="flex:1;">
@@ -184,8 +184,8 @@ const MeasurementRecord = {
                 ${eqOpts}
               </select>
             </div>
-            <button class="btn btn-outline btn-sm" style="height:38px;" onclick="toast('扫码功能开发中')">📷 扫码</button>
-            <button class="btn btn-outline btn-sm" style="height:38px;" onclick="toast('NFC功能开发中')">📡 NFC</button>
+            <button class="btn btn-outline btn-sm" style="height:38px;" onclick="toast('扫码功能开发中')">${icon('camera', 15)} 扫码</button>
+            <button class="btn btn-outline btn-sm" style="height:38px;" onclick="toast('NFC功能开发中')">${icon('radio', 15)} NFC</button>
           </div>
         </div>
         <div id="mrEntryPoints" style="background:white;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:20px;">
@@ -234,7 +234,7 @@ const MeasurementRecord = {
 
     container.innerHTML = `
       <div style="font-size:14px;font-weight:700;margin-bottom:16px;">
-        📋 ${esc(eq.name)} — 测量点录入（共 ${points.length} 个启用测量点）
+        ${icon('fileText', 15)} ${esc(eq.name)} — 测量点录入（共 ${points.length} 个启用测量点）
       </div>
       <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center;">
         <div class="form-group"><label>测量时间</label><input type="datetime-local" id="mrRecordTime" value="${timeStr}" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;"></div>
@@ -294,7 +294,7 @@ const MeasurementRecord = {
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
         <span style="font-size:12px;color:var(--text-muted);">提示：保存后系统将自动进行阈值校验，超标项自动生成 M1 通知单</span>
-        <button class="btn btn-primary" onclick="MeasurementRecord.submitRecords()">💾 保存全部测量数据</button>
+        <button class="btn btn-primary" onclick="MeasurementRecord.submitRecords()">${icon('save', 15)} 保存全部测量数据</button>
       </div>`;
   },
 
@@ -387,7 +387,7 @@ const MeasurementRecord = {
             App.notifications.unshift({
               id: Date.now(),
               type: 'warn',
-              icon: '⚠',
+              icon: icon('alert', 15),
               title: desc,
               desc: '设备：' + (equipmentData.find(e=>e.id===eqId)?.name||'') + '，操作人：' + operator,
               time: recordTime.substring(0,16),
@@ -427,10 +427,10 @@ const MeasurementRecord = {
       const created = this._autoNotifResults.filter(r => r.action === 'created');
       const appended = this._autoNotifResults.filter(r => r.action === 'appended');
       if (created.length > 0) {
-        msg += `\\n📋 已生成 ${created.length} 条通知单：${created.map(r => r.QMNUM).join('、')}（优先级：高）`;
+        msg += `\\n已生成 ${created.length} 条通知单：${created.map(r => r.QMNUM).join('、')}（优先级：高）`;
       }
       if (appended.length > 0) {
-        msg += `\\n📎 已追加到 ${appended.length} 条已有通知单：${appended.map(r => r.QMNUM).join('、')}`;
+        msg += `\\n已追加到 ${appended.length} 条已有通知单：${appended.map(r => r.QMNUM).join('、')}`;
       }
     }
     toast(msg);
@@ -466,7 +466,7 @@ const MeasurementRecord = {
         <!-- Trend Chart Area -->
         <div id="mrTrendChart" style="background:white;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:20px;margin-bottom:16px;display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <span style="font-size:14px;font-weight:700;">📈 趋势曲线</span>
+            <span style="font-size:14px;font-weight:700;">${icon('trendingUp', 15)} 趋势曲线</span>
             <button class="btn btn-sm btn-outline" onclick="document.getElementById('mrTrendChart').style.display='none'">关闭</button>
           </div>
           <div id="mrChartContainer" style="height:300px;position:relative;"></div>
@@ -535,7 +535,7 @@ const MeasurementRecord = {
 
     let html = `<div class="list-toolbar" style="border-bottom:1px solid var(--border);">
       <div class="list-info"><span class="list-count">共 <b>${total}</b> 条测量记录</span></div>
-      <button class="btn btn-outline btn-sm" onclick="MeasurementRecord.showTrendChart()">📈 趋势图</button>
+      <button class="btn btn-outline btn-sm" onclick="MeasurementRecord.showTrendChart()">${icon('trendingUp', 15)} 趋势图</button>
     </div>
     <div class="table-wrapper" style="max-height:calc(100vh - 460px);">
     <table class="data-table">
@@ -578,7 +578,7 @@ const MeasurementRecord = {
           <td>${mp.type === 'QTY' ? '<span class="badge badge-blue badge-sm">定量</span>' : '<span class="badge badge-purple badge-sm">定性</span>'}</td>
           <td style="font-weight:600;${isAlert ? 'color:var(--danger);' : ''}">${readingStr}</td>
           <td>${esc(r.operator)}</td>
-          <td>${isAlert ? '<span class="badge badge-red badge-sm">⚠ 超标</span>' : '<span class="badge badge-green badge-sm">✓ 正常</span>'}</td>
+          <td>${isAlert ? '<span class="badge badge-red badge-sm">${icon("alert", 12)} 超标</span>' : '<span class="badge badge-green badge-sm">✓ 正常</span>'}</td>
           <td style="font-size:12px;color:var(--text-secondary);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.remark||'')}">${esc(r.remark || '—')}</td>
         </tr>`;
       });
@@ -740,10 +740,10 @@ const MeasurementRecord = {
     return `
       <div style="max-width:800px;margin:0 auto;">
         <div style="background:white;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:24px;">
-          <div style="font-size:14px;font-weight:700;margin-bottom:16px;">📥 批量导入测量数据</div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:16px;">${icon('download', 15)} 批量导入测量数据</div>
 
           <div style="background:#f0f7ff;border:1px solid #bfdbfe;border-radius:var(--radius);padding:16px;margin-bottom:20px;">
-            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">📋 操作说明</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">${icon('fileText', 15)} 操作说明</div>
             <ol style="font-size:12px;color:var(--text-secondary);padding-left:20px;line-height:1.8;">
               <li>下载Excel模板，按模板格式填写数据</li>
               <li>模板包含列：设备编码、测量点编码、测量时间、定量值/定性值、测量人、备注</li>
@@ -753,12 +753,12 @@ const MeasurementRecord = {
           </div>
 
           <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-            <button class="btn btn-outline" onclick="MeasurementRecord.downloadTemplate()">📥 下载Excel模板</button>
-            <button class="btn btn-primary" onclick="MeasurementRecord.triggerImport()">📤 选择文件导入</button>
+            <button class="btn btn-outline" onclick="MeasurementRecord.downloadTemplate()">${icon('download', 15)} 下载Excel模板</button>
+            <button class="btn btn-primary" onclick="MeasurementRecord.triggerImport()">${icon('upload', 15)} 选择文件导入</button>
           </div>
 
           <div style="border:2px dashed var(--border);border-radius:var(--radius);padding:40px;text-align:center;color:var(--text-muted);" id="mrImportDropZone">
-            <div style="font-size:36px;margin-bottom:12px;">📂</div>
+            <div style="font-size:36px;margin-bottom:12px;">${icon('folder', 40)}</div>
             <div style="font-size:14px;">拖拽文件到此处，或点击上方"选择文件导入"</div>
             <div style="font-size:12px;margin-top:8px;">支持 .xlsx / .xls / .csv 格式</div>
           </div>
@@ -852,7 +852,7 @@ const MeasurementRecord = {
           const notifResult = this._tryAutoCreateNotify(mp, eq, quantitativeValue, qualitativeValue, recordId, recordTime || now, operator || '批量导入');
           if (notifResult.action === 'created') {
             notifCreated++;
-            notifList.push('📋 ' + notifResult.QMNUM);
+            notifList.push(icon('fileText', 12) + ' ' + notifResult.QMNUM);
           } else if (notifResult.action === 'appended') {
             notifAppended++;
           }
@@ -872,14 +872,14 @@ const MeasurementRecord = {
     container.style.display = 'block';
     let notifHtml = '';
     if (notifCreated > 0) {
-      notifHtml = `<div style="margin-top:10px;padding:8px 12px;background:#eff6ff;border-radius:6px;font-size:12px;">🔔 因测量点超限，<b style="color:#1e40af;">自动生成 ${notifCreated} 条 M1 通知单</b>：${(notifList||[]).join('、')}`;
-      if (notifAppended > 0) notifHtml += `<br>📎 另有 ${notifAppended} 条记录已追加到已有通知单（防重复窗口内）`;
+      notifHtml = `<div style="margin-top:10px;padding:8px 12px;background:#eff6ff;border-radius:6px;font-size:12px;">因测量点超限，<b style="color:#1e40af;">自动生成 ${notifCreated} 条 M1 通知单</b>：${(notifList||[]).join('、')}`;
+      if (notifAppended > 0) notifHtml += `<br>另有 ${notifAppended} 条记录已追加到已有通知单（防重复窗口内）`;
       notifHtml += '</div>';
     }
     container.innerHTML = `
       <div style="background:${fail > 0 ? '#fef2f2' : '#f0fdf4'};border:1px solid ${fail > 0 ? '#fecaca' : '#bbf7d0'};border-radius:var(--radius);padding:16px;">
         <div style="font-size:14px;font-weight:700;margin-bottom:8px;">
-          ${fail > 0 ? '⚠' : '✓'} 导入完成：成功 <b style="color:var(--success);">${success}</b> 条，失败 <b style="color:var(--danger);">${fail}</b> 条
+          ${fail > 0 ? '' : '✓ '}导入完成：成功 <b style="color:var(--success);">${success}</b> 条，失败 <b style="color:var(--danger);">${fail}</b> 条
         </div>
         ${notifHtml}
         ${errors.length > 0 ? `

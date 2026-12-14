@@ -223,10 +223,10 @@ const SpReturn = {
           ${cards}
         </div>
         <div style="margin-top:14px;padding:8px 12px;background:#f9fafb;border-radius:8px;font-size:12px;color:var(--text-muted);text-align:center;border:1px dashed var(--border);">
-          💡 提示：退料单创建后自动调用 SAP 创建预留接口，返回预留编号后单据方生效
+          提示：退料单创建后自动调用 SAP 创建预留接口，返回预留编号后单据方生效
         </div>
       </div>`;
-    showModal('📌 选择退料方式', body, [{ text: '取消', cls: 'btn-secondary', action: closeModal }], 'modal-xl');
+    showModal(icon('pin', 15) + ' 选择退料方式', body, [{ text: '取消', cls: 'btn-secondary', action: closeModal }], 'modal-xl');
   },
 
   _renderTypeFields(type, d) {

@@ -410,7 +410,7 @@ const SpPurchase = {
           style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1.5px solid #bfdbfe;border-radius:12px;padding:28px 20px;cursor:pointer;transition:all .22s;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;"
           onmouseenter="this.style.borderColor='#3b82f6';this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 14px rgba(59,130,246,.12)'"
           onmouseleave="this.style.borderColor='#bfdbfe';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:40px;margin-bottom:8px;">📝</div>
+          <div style="font-size:40px;margin-bottom:8px;">${icon('fileText', 40)}</div>
           <div style="font-size:16px;font-weight:700;color:#1e40af;margin-bottom:6px;">手工填写</div>
           <div style="font-size:12px;color:#4b5563;line-height:1.5;">逐项填写物料信息<br>适合单次少量采购申请</div>
           <div style="margin-top:14px;"><span class="badge badge-blue" style="padding:6px 18px;border-radius:16px;font-size:12px;cursor:pointer;">开始填写 →</span></div>
@@ -421,7 +421,7 @@ const SpPurchase = {
           style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:1.5px solid #86efac;border-radius:12px;padding:28px 20px;cursor:pointer;transition:all .22s;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;"
           onmouseenter="this.style.borderColor='#10b981';this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 14px rgba(16,185,129,.12)'"
           onmouseleave="this.style.borderColor='#86efac';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:40px;margin-bottom:8px;">📋</div>
+          <div style="font-size:40px;margin-bottom:8px;">${icon('fileText', 40)}</div>
           <div style="font-size:16px;font-weight:700;color:#065f46;margin-bottom:6px;">模板批导</div>
           <div style="font-size:12px;color:#4b5563;line-height:1.5;">下载模板批量填写后上传<br>适合大批量采购申请</div>
           <div style="margin-top:14px;"><span class="badge" style="padding:6px 18px;border-radius:16px;font-size:12px;background:#10b981;color:#fff;cursor:pointer;">开始批导 →</span></div>
@@ -430,7 +430,7 @@ const SpPurchase = {
       </div>
     </div>`;
 
-    showModal('📌 选择创建方式', body, [
+    showModal(icon('pin', 15) + ' 选择创建方式', body, [
       { text: '取消', cls: 'btn-secondary', action: closeModal }
     ], 'modal-md');
   },
@@ -538,7 +538,7 @@ const SpPurchase = {
                 ondragover="this.style.borderColor='var(--primary)';this.style.background='#eff6ff';"
                 ondragleave="this.style.borderColor='var(--border)';this.style.background='transparent';"
                 ondrop="event.preventDefault();this.style.borderColor='var(--border)';this.style.background='transparent';SpPurchase.handleBatchFileDrop(event)">
-                <div style="font-size:38px;margin-bottom:6px;">📂</div>
+                <div style="font-size:38px;margin-bottom:6px;">${icon('folder', 40)}</div>
                 <div style="font-weight:600;color:var(--text-primary);">点击选择文件或拖拽文件到此处</div>
                 <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">支持 .xlsx / .xls 文件（请使用下载的模板填写）</div>
                 <input type="file" id="batchFileInput" accept=".xlsx,.xls" style="display:none;" onchange="SpPurchase.handleBatchFileSelect(event)">
@@ -897,13 +897,13 @@ const SpPurchase = {
     let notice = '';
     if (noData) {
       notice = `<div style="font-size:12px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:6px;padding:8px 10px;margin:6px 0 8px;line-height:1.7;">
-        ⚠️ 未能识别到可导入的数据行，请检查：① 数据需写在含「物料编号」表头行的<strong>下方</strong>；② 每行至少填写「物料编号」与「申请数量」；③ 不要修改表头文字，上传后如示例行未删除会被系统自动忽略。</div>`;
+        未能识别到可导入的数据行，请检查：① 数据需写在含「物料编号」表头行的<strong>下方</strong>；② 每行至少填写「物料编号」与「申请数量」；③ 不要修改表头文字，上传后如示例行未删除会被系统自动忽略。</div>`;
     } else if (hasError) {
       notice = `<div style="font-size:12px;color:#7f1d1d;margin-bottom:8px;">存在未通过的行，本次<strong>未创建任何申请</strong>。请按下方逐行状态修正后重新上传。</div>`;
     }
 
     const bodyHtml = `
-      <div style="font-size:14px;font-weight:700;color:#1f2937;margin-bottom:4px;">📋 逐行校验结果</div>
+      <div style="font-size:14px;font-weight:700;color:#1f2937;margin-bottom:4px;">${icon('fileText', 15)} 逐行校验结果</div>
       <div style="font-size:12px;color:#374151;margin:6px 0 4px;">
         共识别 <strong>${rows.length}</strong> 行数据：
         ✓ 数据校验正确 <strong style="color:#166534;">${okCount}</strong> 行 ｜
@@ -931,7 +931,7 @@ const SpPurchase = {
       ${rows.length > shown.length ? `<div style="color:#6b7280;font-size:12px;margin-top:4px;">…… 其余 ${rows.length - shown.length} 行未展示</div>` : ''}
     `;
 
-    showModal('📋 批量导入校验结果', bodyHtml, [
+    showModal(icon('fileText', 15) + ' 批量导入校验结果', bodyHtml, [
       { text: '关闭', cls: 'btn-secondary', action: closeModal },
       { text: '重新上传', cls: 'btn-primary', action: () => { closeModal(); SpPurchase.openBatchImportModal(); } }
     ], 'modal-xl');
@@ -940,7 +940,7 @@ const SpPurchase = {
   // ---- 通用错误提示（关闭旧弹窗后在新弹窗提示）----
   _showBatchErrorMsg(msg) {
     this.closeModal();
-    showModal('⚠️ 导入失败', `<div style="font-size:14px;color:#b91c1c;line-height:1.7;">${esc(msg)}</div>`, [
+    showModal(icon('alert', 15) + ' 导入失败', `<div style="font-size:14px;color:#b91c1c;line-height:1.7;">${esc(msg)}</div>`, [
       { text: '关闭', cls: 'btn-secondary', action: closeModal },
       { text: '重新上传', cls: 'btn-primary', action: () => { closeModal(); SpPurchase.openBatchImportModal(); } }
     ], 'modal-md');
@@ -1300,11 +1300,11 @@ const SpPurchase = {
       </div>`;
     const batchErrorBanner = (pr.hasBatchErrors && pr.batchErrorSummary)
       ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#991b1b;">
-           <span style="font-weight:700;">⚠️ 数据校验未通过：</span>共 ${pr.batchErrorSummary.okCount + pr.batchErrorSummary.errCount} 行，其中 <strong style="color:#dc2626;">${pr.batchErrorSummary.errCount}</strong> 行存在错误。<br>此表单为<strong>只读预览</strong>，请检查左侧「校验说明」，修改 Excel 后点击底部「重新上传」。
+           <span style="font-weight:700;">数据校验未通过：</span>共 ${pr.batchErrorSummary.okCount + pr.batchErrorSummary.errCount} 行，其中 <strong style="color:#dc2626;">${pr.batchErrorSummary.errCount}</strong> 行存在错误。<br>此表单为<strong>只读预览</strong>，请检查左侧「校验说明」，修改 Excel 后点击底部「重新上传」。
          </div>`
       : (viewOnly
         ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e40af;">
-             <span style="font-weight:700;">ℹ️ 只读预览：</span>数据校验全部通过，表单不可编辑。核对无误后点击「提交」创建申请；如需修改请先关闭，调整 Excel 后再上传。
+             <span style="font-weight:700;">只读预览：</span>数据校验全部通过，表单不可编辑。核对无误后点击「提交」创建申请；如需修改请先关闭，调整 Excel 后再上传。
            </div>`
         : '');
     return `
@@ -1486,9 +1486,9 @@ const SpPurchase = {
     if (locked) {
       btn = n ? '' : '<span style="color:var(--text-muted);font-size:11px;">-</span>';
     } else if (n) {
-      btn = `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:11px;flex-shrink:0;line-height:1.4;" title="查看 / 更换 / 删除" onclick="event.stopPropagation();SpPurchase.openLinePhotoModal(${idx})">📷</button>`;
+      btn = `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:11px;flex-shrink:0;line-height:1.4;" title="查看 / 更换 / 删除" onclick="event.stopPropagation();SpPurchase.openLinePhotoModal(${idx})">${icon('camera', 15)}</button>`;
     } else {
-      btn = `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;flex-shrink:0;" onclick="event.stopPropagation();SpPurchase.openLinePhotoModal(${idx})">📷 上传图片</button>`;
+      btn = `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;flex-shrink:0;" onclick="event.stopPropagation();SpPurchase.openLinePhotoModal(${idx})">${icon('camera', 15)} 上传图片</button>`;
     }
     return `<td class="line-photo-cell" style="padding:5px;min-width:110px;">
       <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${btn}${img}</div>

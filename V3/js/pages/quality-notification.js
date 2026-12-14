@@ -80,7 +80,7 @@ const QualityNotification = {
     const start = (this.page - 1) * this.pageSize;
     const page = this.filtered.slice(start, start + this.pageSize);
 
-    el.innerHTML = `<table class="data-table" style="min-width:1200px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1200px;">
       <thead><tr>
         <th style="width:130px;">通知单号</th>
         <th style="width:110px;">类型</th>

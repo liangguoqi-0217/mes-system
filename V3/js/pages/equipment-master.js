@@ -122,7 +122,7 @@ const EquipmentMaster = {
     const offline = total - running - standby - fault - maint;
     const pct = v => total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
 
-    const makeCard = (status, label, icon, iconStyle, colorBar) => {
+    const makeCard = (status, label, iconHtml, iconStyle, colorBar) => {
       const cnt = status === 'all' ? total : status === 'offline' ? offline
         : equipmentData.filter(e => e.status === status).length;
       const pctVal = pct(cnt);
@@ -130,7 +130,7 @@ const EquipmentMaster = {
         onclick="EquipmentMaster.filterByStatus('${status}')"
         onmouseenter="this.style.transform='translateY(-3px)';this.style.boxShadow='0 8px 25px rgba(0,0,0,.12)';"
         onmouseleave="this.style.transform='';this.style.boxShadow='';">
-        <div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;${iconStyle}">${icon}</div>
+        <div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;${iconStyle}">${iconHtml}</div>
         <div style="flex:1;"><div class="stat-label">${label}</div><div class="stat-value">${cnt}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
           <div style="flex:1;height:4px;background:#e5e7eb;border-radius:2px;overflow:hidden;">
@@ -141,18 +141,18 @@ const EquipmentMaster = {
     };
 
     const cards = [
-      makeCard('all', '设备总数', '&#128202;', 'background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;', 'background:linear-gradient(90deg,#667eea,#764ba2);'),
-      makeCard('running', '运行中', '&#9989;', '', 'background:var(--success);'),
-      makeCard('standby', '待机', '&#9208;', '', 'background:var(--primary-lighter);'),
-      makeCard('fault', '故障', '&#9888;', '', 'background:var(--danger);'),
-      makeCard('maintenance', '维修中', '&#128295;', '', 'background:var(--warning);'),
-      makeCard('offline', '离线/其他', '&#10060;', 'background:rgba(107,114,128,.1);color:#6b7280;', 'background:#6b7280;')
+      makeCard('all', '设备总数', icon('barChart', 15), 'background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;', 'background:linear-gradient(90deg,#667eea,#764ba2);'),
+      makeCard('running', '运行中', icon('checkCircle', 15), '', 'background:var(--success);'),
+      makeCard('standby', '待机', icon('clock', 15), '', 'background:var(--primary-lighter);'),
+      makeCard('fault', '故障', icon('alert', 15), '', 'background:var(--danger);'),
+      makeCard('maintenance', '维修中', icon('wrench', 15), '', 'background:var(--warning);'),
+      makeCard('offline', '离线/其他', icon('x', 15), 'background:rgba(107,114,128,.1);color:#6b7280;', 'background:#6b7280;')
     ].join('');
 
     const body = `<div style="padding:4px 0;">
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;">${cards}</div>
       <div style="margin-top:18px;padding:12px 16px;background:#f0f9ff;border-radius:8px;border:1px solid #bae6fd;font-size:13px;color:var(--text-secondary);text-align:center;">
-        &#128161; 点击任意指标卡片，即可快速筛选下方设备列表
+        点击任意指标卡片，即可快速筛选下方设备列表
       </div></div>`;
 
     showModal('设备统计分析', body, [
@@ -243,7 +243,7 @@ const EquipmentMaster = {
         <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
           ${getStatusBadge(d.status)}
           ${isView && d.status !== 'scrapped'
-            ? `<button class="btn btn-warning" onclick="EquipmentMaster.switchToEditMode();EquipmentMaster._refreshDetailModal();" style="font-size:13px;">✏️ 编辑</button>`
+            ? `<button class="btn btn-warning" onclick="EquipmentMaster.switchToEditMode();EquipmentMaster._refreshDetailModal();" style="font-size:13px;">${icon('edit', 15)} 编辑</button>`
             : (isView ? '' : `<button class="btn btn-secondary btn-sm" onclick="EquipmentMaster.switchToViewMode();EquipmentMaster._refreshDetailModal();" style="font-size:12px;">↩ 返回查看</button>`)
           }
         </div>
@@ -352,7 +352,7 @@ const EquipmentMaster = {
       </div>
     `, [
       { text:'关闭', cls:'btn-secondary', action: closeModal },
-      { text: hasQR ? '\uD83D\uDCE6 打印二维码' : '\uD83DCDF0 生成二维码', cls: hasQR ? 'btn-primary' : 'btn-warning', action: () => EquipmentMaster._handleQRCode(eqId) }
+      { text: hasQR ? icon('package', 15) + ' 打印二维码' : icon('fileText', 15) + ' 生成二维码', cls: hasQR ? 'btn-primary' : 'btn-warning', action: () => EquipmentMaster._handleQRCode(eqId) }
     ], 'modal-lg');
   },
 
@@ -372,7 +372,7 @@ const EquipmentMaster = {
       </div>
     `, [
       { text:'关闭', cls:'btn-secondary', action: closeModal },
-      { text: hasQR ? '\uD83D\uDCE6 打印二维码' : '\uD83DCDF0 生成二维码', cls: hasQR ? 'btn-primary' : 'btn-warning', action: () => { closeModal(); EquipmentMaster.viewEquipmentPhotos(eqId); setTimeout(() => EquipmentMaster._handleQRCode(eqId), 300); } }
+      { text: hasQR ? icon('package', 15) + ' 打印二维码' : icon('fileText', 15) + ' 生成二维码', cls: hasQR ? 'btn-primary' : 'btn-warning', action: () => { closeModal(); EquipmentMaster.viewEquipmentPhotos(eqId); setTimeout(() => EquipmentMaster._handleQRCode(eqId), 300); } }
     ], 'modal-lg');
   },
 
@@ -462,12 +462,12 @@ const EquipmentMaster = {
         </div>
 
         <div style="margin-top:14px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:12px;color:#166534;">
-          &#9989; 二维码已锁定，不可修改。打印后可贴于设备机身用于扫码巡检。
+          二维码已锁定，不可修改。打印后可贴于设备机身用于扫码巡检。
         </div>
       </div>
     `, [
       { text:'关闭', cls:'btn-secondary', action: closeModal },
-      { text:'\uD83D\uDCE6 打印二维码', cls:'btn-primary', action: () => { closeModal(); setTimeout(printWin, 200); } }
+      { text: icon('package', 15) + ' 打印二维码', cls:'btn-primary', action: () => { closeModal(); setTimeout(printWin, 200); } }
     ], 'modal-md');
   },
 
@@ -549,7 +549,7 @@ const EquipmentMaster = {
           <div style="margin-top:8px;">
             ${(d.documents && d.documents.length) ? d.documents.map(doc => `
               <div style="display:flex;align-items:center;padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;border:1px solid var(--border);">
-                <span style="font-size:16px;margin-right:8px;">&#128196;</span>
+                <span style="font-size:16px;margin-right:8px;">${icon('fileText', 15)}</span>
                 <span style="font-size:13px;">${esc(doc.name)}</span>
                 <span style="margin-left:auto;font-size:11px;color:var(--text-secondary);">${doc.size ? (doc.size < 1024 ? doc.size+'B' : (doc.size/1024).toFixed(1)+'KB') : ''}</span>
               </div>`).join('') : '<span style="color:var(--text-muted);font-size:13px;">暂无文档</span>'}
@@ -869,7 +869,7 @@ const EquipmentMaster = {
     container.innerHTML = this.createDocFiles.map((f, i) => `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;border:1px solid var(--border);">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;">
-          <span style="font-size:18px;">&#128196;</span>
+          <span style="font-size:18px;">${icon('fileText', 15)}</span>
           <div style="overflow:hidden;">
             <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(f.name)}</div>
             <div style="font-size:11px;color:var(--text-secondary);">${formatSize(f.size)}</div>
@@ -1242,10 +1242,10 @@ const EquipmentMaster = {
           <div style="font-size:20px;font-weight:700;">${esc(eq.name)} - 测量点定义</div>
           <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">设备编码：${esc(eq.code)} | 共 <strong>${eqPoints.length}</strong> 个测量点</div>
         </div>
-        ${this.mpEditMode === 'view' ? `<button class="btn btn-blue btn-sm" onclick="EquipmentMaster.mpSwitchMode('edit'); EquipmentMaster.refreshMpModal();">✏ 编辑</button>` : ''}
+        ${this.mpEditMode === 'view' ? `<button class="btn btn-blue btn-sm" onclick="EquipmentMaster.mpSwitchMode('edit'); EquipmentMaster.refreshMpModal();">${icon('edit', 15)} 编辑</button>` : ''}
       </div>
       <div class="tabs" style="margin-bottom:18px;">
-        <div class="tab ${this.mpActiveTab==='list'?'active':''}" onclick="EquipmentMaster.switchMpTab(event,'list')">📋 测量点列表</div>
+        <div class="tab ${this.mpActiveTab==='list'?'active':''}" onclick="EquipmentMaster.switchMpTab(event,'list')">${icon('fileText', 15)} 测量点列表</div>
       </div>
       <div id="mp-tab-list" class="tab-panel active">
         ${this.renderMpList(eqPoints, eq)}
@@ -1260,7 +1260,7 @@ const EquipmentMaster = {
   renderMpList(points, eq) {
     if (points.length === 0) {
       return `<div style="text-align:center;padding:40px;color:var(--text-muted);">
-        <div style="font-size:44px;margin-bottom:12px;">📐</div>
+        <div style="font-size:44px;margin-bottom:12px;">${icon('ruler', 40)}</div>
         <div style="font-size:14px;margin-bottom:14px;">该设备暂未配置测量点</div>
         <button class="btn btn-blue btn-sm" onclick="EquipmentMaster.addMpRow()">+ 新增测量点</button>
       </div>`;
@@ -1291,7 +1291,7 @@ const EquipmentMaster = {
         <td>${esc(mp.upperLimit !== null ? mp.upperLimit : '-')}</td>
         <td>${esc(mp.lowerLimit !== null ? mp.lowerLimit : '-')}</td>
         <td>${mp.alarmEnabled ? '<span style="color:var(--danger);">● 开启</span>' : '<span style="color:var(--text-muted);">○ 关闭</span>'}</td>
-        <td>${mp.isCounter ? '<span style="color:var(--warning);font-weight:bold;">⏱ 计数器</span>' : '-'}</td>
+        <td>${mp.isCounter ? '<span style="color:var(--warning);font-weight:bold;">${icon("clock", 15)} 计数器</span>' : '-'}</td>
         <td><span class="badge ${mp.status==='active'?'badge-green':'badge-gray'}">${mp.statusName}</span></td>
         <td>
           ${this.mpEditMode === 'edit' ? `
@@ -1344,11 +1344,11 @@ const EquipmentMaster = {
           <div style="font-size:20px;font-weight:700;">${esc(eq.name)} - 测量点定义</div>
           <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">设备编码：${esc(eq.code)} | 共 <strong>${eqPoints.length}</strong> 个测量点</div>
         </div>
-        ${this.mpEditMode === 'view' ? `<button class="btn btn-blue btn-sm" onclick="EquipmentMaster.mpSwitchMode('edit'); EquipmentMaster.refreshMpModal();">✏ 编辑</button>` : 
+        ${this.mpEditMode === 'view' ? `<button class="btn btn-blue btn-sm" onclick="EquipmentMaster.mpSwitchMode('edit'); EquipmentMaster.refreshMpModal();">${icon('edit', 15)} 编辑</button>` : 
           `<button class="btn btn-secondary btn-sm" onclick="EquipmentMaster.mpSwitchMode('view'); EquipmentMaster.refreshMpModal();">↩ 返回查看</button>`}
       </div>
       <div class="tabs" style="margin-bottom:18px;">
-        <div class="tab ${this.mpActiveTab==='list'?'active':''}" onclick="EquipmentMaster.switchMpTab(event,'list')">📋 测量点列表</div>
+        <div class="tab ${this.mpActiveTab==='list'?'active':''}" onclick="EquipmentMaster.switchMpTab(event,'list')">${icon('fileText', 15)} 测量点列表</div>
       </div>
       <div id="mp-tab-list" class="tab-panel active">
         ${this.renderMpList(eqPoints, eq)}
@@ -1566,7 +1566,7 @@ const EquipmentMaster = {
     const items = this.bomEditingItems || [];
     if (items.length === 0) {
       return `<div style="text-align:center;padding:30px;color:var(--text-muted);">
-        <div style="font-size:40px;margin-bottom:8px;">&#128203;</div>
+        <div style="font-size:40px;margin-bottom:8px;">${icon('fileText', 40)}</div>
         <div style="font-size:13px;">暂无BOM组件，请点击下方按钮添加</div>
       </div>
       <div style="text-align:center;margin-top:12px;">
@@ -1684,7 +1684,7 @@ const EquipmentMaster = {
     const body = `
       <div style="padding:8px 0;">
         <div style="display:flex;align-items:flex-start;gap:12px;padding:14px 16px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;margin-bottom:20px;">
-          <span style="font-size:22px;flex-shrink:0;">🔧</span>
+          <span style="font-size:22px;flex-shrink:0;">${icon('wrench', 15)}</span>
           <div style="font-size:13px;line-height:1.6;">
             <div style="font-weight:600;">请选择要执行的操作</div>
             <div style="color:var(--text-secondary);margin-top:2px;">设备：${esc(eq.code)} — ${esc(eq.name)}</div>
@@ -1697,7 +1697,7 @@ const EquipmentMaster = {
                style="cursor:pointer;padding:24px 20px;border:2px solid var(--border);border-radius:12px;text-align:center;transition:all 0.2s;background:#fff;"
                onmouseover="this.style.borderColor='var(--primary)';this.style.boxShadow='0 4px 16px rgba(37,99,235,0.12)';this.style.transform='translateY(-2px)';"
                onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none';this.style.transform='none';">
-            <div style="font-size:36px;margin-bottom:10px;">🛠️</div>
+            <div style="font-size:36px;margin-bottom:10px;">${icon('wrench', 40)}</div>
             <div style="font-weight:700;font-size:15px;color:var(--text);margin-bottom:6px;">维护</div>
             <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">查看/编辑设备详细信息<br>管理设备参数与档案</div>
           </div>
@@ -1707,7 +1707,7 @@ const EquipmentMaster = {
                style="cursor:pointer;padding:24px 20px;border:2px solid var(--border);border-radius:12px;text-align:center;transition:all 0.2s;background:#fff;"
                onmouseover="this.style.borderColor='#ef4444';this.style.boxShadow='0 4px 16px rgba(239,68,68,0.12)';this.style.transform='translateY(-2px)';"
                onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none';this.style.transform='none';">
-            <div style="font-size:36px;margin-bottom:10px;">🗑️</div>
+            <div style="font-size:36px;margin-bottom:10px;">${icon('trash', 40)}</div>
             <div style="font-weight:700;font-size:15px;color:#dc2626;margin-bottom:6px;">报废</div>
             <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">执行设备报废审批后操作<br>解绑位置并标记报废状态</div>
           </div>
@@ -1742,7 +1742,7 @@ const EquipmentMaster = {
 
       <!-- 设备概览卡片 -->
       <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(135deg,#fef2f2,#fee2e2);border-radius:10px;border:1px solid #fca5a5;margin-bottom:20px;">
-        <div style="font-size:28px;">🗑️</div>
+        <div style="font-size:28px;">${icon('trash', 40)}</div>
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;font-size:15px;color:#991b1b;">设备报废登记</div>
           <div style="font-size:12.5px;color:#7f1d1d;margin-top:3px;">${esc(eq.code)} — ${esc(eq.name)} &nbsp;|&nbsp; ${esc(eq.locationName)}</div>
@@ -1752,7 +1752,7 @@ const EquipmentMaster = {
 
       <!-- ===== 分组一：基础信息 ===== -->
       <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
-        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">📋 基础信息</legend>
+        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">${icon('fileText', 15)} 基础信息</legend>
         <div class="form-grid">
           <div class="form-group"><label>申请单号<span class="req">*</span></label><input id="dspApplyNo" placeholder="全局唯一编号，线下单据编号可录入系统备查"></div>
           <div class="form-group"><label>申请日期<span class="req">*</span></label><input type="date" id="dspApplyDate" value="${today}"></div>
@@ -1765,7 +1765,7 @@ const EquipmentMaster = {
 
       <!-- ===== 分组二：设备关键追溯信息 ===== -->
       <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
-        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">🔍 设备关键追溯信息</legend>
+        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">${icon('search', 15)} 设备关键追溯信息</legend>
         <div class="form-grid">
           <div class="form-group"><label>关键性评估</label>
             <select id="dspCriticality">
@@ -1782,7 +1782,7 @@ const EquipmentMaster = {
 
       <!-- ===== 分组三：报废原因与鉴定 ===== -->
       <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
-        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">📝 报废原因与鉴定</legend>
+        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">${icon('fileText', 15)} 报废原因与鉴定</legend>
         <div class="form-grid">
           <div class="form-group"><label>报废原因分类<span class="req">*</span></label>
             <select id="dspReasonCat">
@@ -1806,7 +1806,7 @@ const EquipmentMaster = {
 
       <!-- ===== 分组四：质量与合规影响 ===== -->
       <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
-        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">🛡️ 质量与合规影响</legend>
+        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">${icon('shield', 15)} 质量与合规影响</legend>
         <div class="form-grid">
           <div class="form-group"><label>质量评估结论</label>
             <select id="dspQualityConclusion">
@@ -1824,7 +1824,7 @@ const EquipmentMaster = {
 
       <!-- ===== 分组五：财务信息 ===== -->
       <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
-        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">💰 财务信息</legend>
+        <legend style="font-weight:700;font-size:13.5px;color:var(--text);padding:0 8px;margin-left:12px;">${icon('dollar', 15)} 财务信息</legend>
         <div class="form-grid">
           <div class="form-group"><label>资产原值（元）</label><input id="dspAssetOriginal" type="number" placeholder="0.00" min="0" step="0.01"></div>
           <div class="form-group"><label>净值（元）</label><input id="dspAssetNet" type="number" placeholder="0.00" min="0" step="0.01"></div>
@@ -1845,7 +1845,7 @@ const EquipmentMaster = {
 
       <!-- ===== 审批附件 ===== -->
       <div style="background:#fafafa;border:1px dashed var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px;">
-        <div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:8px;display:flex;align-items:center;gap:6px;"><span>📎</span> 审批附件</div>
+        <div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:8px;display:flex;align-items:center;gap:6px;"><span>${icon('paperclip', 15)}</span> 审批附件</div>
         <input type="file" id="dspAttachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                style="font-size:13px;display:block;width:100%;padding:6px 0;">
         <span class="form-help" style="margin-top:4px;">支持上传审批单扫描件、技术鉴定报告等，最大 10MB</span>
@@ -1853,7 +1853,7 @@ const EquipmentMaster = {
 
       <!-- 进度区域 -->
       <div id="disposalProgress" style="display:none;padding:12px 16px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;font-size:13px;">
-        <div style="font-weight:600;margin-bottom:6px;">⏳ 处理进度</div>
+        <div style="font-weight:600;margin-bottom:6px;">${icon('clock', 15)} 处理进度</div>
         <div id="disposalSteps" style="line-height:1.8;"></div>
       </div>
       <div id="disposalResult" style="display:none;"></div>
@@ -1861,7 +1861,7 @@ const EquipmentMaster = {
     </div>`;
 
     EquipmentMaster._pendingDisposalEqId = eqId;
-    showModal(`🗑️ 设备报废登记 — ${eq.name}`, body, [
+    showModal(`${icon('trash', 15)} 设备报废登记 — ${eq.name}`, body, [
       { text:'取消', cls:'btn-secondary', action: closeModal },
       { text:'确认报废', cls:'btn-primary', action: ()=>{ EquipmentMaster._executeDisposal(EquipmentMaster._pendingDisposalEqId); } }
     ], 'modal-xl');
@@ -1918,7 +1918,7 @@ const EquipmentMaster = {
     setTimeout(() => {
       const oldLocName = eq.locationName, oldLocCode = eq.location;
       eq.location = ''; eq.locationName = '—（已拆除）';
-      html += '<div style="color:var(--success);font-weight:500;">✅ Step 1/3 — 设备已从功能位置「' + esc(oldLocName) + '」拆除</div>';
+      html += '<div style="color:var(--success);font-weight:500;">Step 1/3 — 设备已从功能位置「' + esc(oldLocName) + '」拆除</div>';
       if (stepsEl) stepsEl.innerHTML = html;
 
       setTimeout(() => {
@@ -1947,7 +1947,7 @@ const EquipmentMaster = {
           disposalAttachment: attachedFile
         });
 
-        html += '<div style="color:var(--success);font-weight:500;">✅ Step 2/3 — 报废状态已标记，全部字段已保存至设备档案</div>';
+        html += '<div style="color:var(--success);font-weight:500;">Step 2/3 — 报废状态已标记，全部字段已保存至设备档案</div>';
         if (stepsEl) stepsEl.innerHTML = html;
 
         setTimeout(() => {
@@ -1955,7 +1955,7 @@ const EquipmentMaster = {
             resultEl.style.display = 'block';
             resultEl.innerHTML = `
             <div style="padding:16px;background:#f0fdf4;border-radius:10px;border:1px solid #86efac;">
-              <div style="font-weight:700;color:#166534;font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">✅ 设备报废登记完成</div>
+              <div style="font-weight:700;color:#166534;font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">设备报废登记完成</div>
               <table style="width:100%;font-size:12.5px;line-height:2;">
                 <tr><td style="color:var(--text-muted);white-space:nowrap;">设备</td><td><strong>${esc(eq.code)}</strong> — ${esc(eq.name)}</td></tr>
                 <tr><td style="color:var(--text-muted);">申请单号</td><td>${esc(applyNo)}</td></tr>

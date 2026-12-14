@@ -101,10 +101,10 @@ const MaintenanceWorkOrderV3 = {
       return esc(p);
     };
     const srcBadge = w => {
-      if (w.planSource) return '<span class="badge badge-sm" style="background:#dcfce7;color:#166534;" title="来源维护计划: '+esc(w.planSource)+'">🔧 计划</span>';
-      if (w.taskListNo) return '<span class="badge badge-sm" style="background:#f3e8ff;color:#7c3aed;" title="来源任务清单: '+esc(w.taskListNo)+'">📑 模板</span>';
-      if (w.sourceNo) return '<span class="badge badge-sm" style="background:#dbeafe;color:#2563eb;" title="来源通知单: '+esc(w.sourceNo)+'">📋 通知单</span>';
-      return '<span class="badge badge-sm" style="background:#e5e7eb;color:#6b7280;">✍️ 手工</span>';
+      if (w.planSource) return '<span class="badge badge-sm" style="background:#dcfce7;color:#166534;" title="来源维护计划: '+esc(w.planSource)+'">' + icon('wrench', 12) + ' 计划</span>';
+      if (w.taskListNo) return '<span class="badge badge-sm" style="background:#f3e8ff;color:#7c3aed;" title="来源任务清单: '+esc(w.taskListNo)+'">' + icon('fileText', 12) + ' 模板</span>';
+      if (w.sourceNo) return '<span class="badge badge-sm" style="background:#dbeafe;color:#2563eb;" title="来源通知单: '+esc(w.sourceNo)+'">' + icon('fileText', 12) + ' 通知单</span>';
+      return '<span class="badge badge-sm" style="background:#e5e7eb;color:#6b7280;">' + icon('edit', 12) + ' 手工</span>';
     };
 
     document.getElementById('wo3TableBody').innerHTML=page.map(w=>`
@@ -165,7 +165,7 @@ const MaintenanceWorkOrderV3 = {
   changePageSize(){this.pageSize=parseInt(document.getElementById('wo3PageSize').value);this.page=1;this.renderTable();},
 
   /* ====================================
-     🎯 核心改进：创建方式选择面板
+     核心改进：创建方式选择面板
      ==================================== */
   showCreatePicker() {
     const crteNotifications = notificationV2Data.filter(n => n.STAT === 'CRTE');
@@ -186,7 +186,7 @@ const MaintenanceWorkOrderV3 = {
           style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:2px solid #bfdbfe;border-radius:12px;padding:20px 16px;cursor:pointer;transition:all .22s;text-align:center;"
           onmouseenter="this.style.borderColor='#3b82f6';this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,.15)'"
           onmouseleave="this.style.borderColor='#bfdbfe';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:36px;margin-bottom:8px;">✍️</div>
+          <div style="font-size:36px;margin-bottom:8px;">${icon('edit', 40)}</div>
           <div style="font-size:15px;font-weight:700;color:#1e40af;margin-bottom:4px;">手工创建</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.45;">从零填写工单类型、设备、描述等信息，适合临时维修任务</div>
           <div style="margin-top:12px;"><span class="badge badge-blue" style="padding:5px 16px;border-radius:16px;font-size:12px;cursor:pointer;">开始创建 →</span></div>
@@ -197,7 +197,7 @@ const MaintenanceWorkOrderV3 = {
           style="background:linear-gradient(135deg,#fef3c7,#fef9c3);border:2px solid #fde68a;border-radius:12px;padding:20px 16px;cursor:pointer;transition:all .22s;text-align:center;"
           onmouseenter="this.style.borderColor='#f59e0b';this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(245,158,11,.15)'"
           onmouseleave="this.style.borderColor='#fde68a';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:36px;margin-bottom:8px;">📋</div>
+          <div style="font-size:36px;margin-bottom:8px;">${icon('fileText', 40)}</div>
           <div style="font-size:15px;font-weight:700;color:#92400e;margin-bottom:4px;">引用通知单</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.45;">从待处理通知单快速生成工单，自动带入设备和故障信息</div>
           <div style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -211,7 +211,7 @@ const MaintenanceWorkOrderV3 = {
           style="background:linear-gradient(135deg,#f3e8ff,#ede9fe);border:2px solid #c4b5fd;border-radius:12px;padding:20px 16px;cursor:pointer;transition:all .22s;text-align:center;"
           onmouseenter="this.style.borderColor='#7c3aed';this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(124,58,237,.15)'"
           onmouseleave="this.style.borderColor='#c4b5fd';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:36px;margin-bottom:8px;">📑</div>
+          <div style="font-size:36px;margin-bottom:8px;">${icon('fileText', 40)}</div>
           <div style="font-size:15px;font-weight:700;color:#6d28d9;margin-bottom:4px;">引用任务清单</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.45;">引用标准作业模板，自动带入工序、物料和工具</div>
           <div style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -225,7 +225,7 @@ const MaintenanceWorkOrderV3 = {
           style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:2px solid #86efac;border-radius:12px;padding:20px 16px;cursor:pointer;transition:all .22s;text-align:center;"
           onmouseenter="this.style.borderColor='#10b981';this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(16,185,129,.15)'"
           onmouseleave="this.style.borderColor='#86efac';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:36px;margin-bottom:8px;">🔧</div>
+          <div style="font-size:36px;margin-bottom:8px;">${icon('wrench', 40)}</div>
           <div style="font-size:15px;font-weight:700;color:#065f46;margin-bottom:4px;">引用维护计划</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.45;">引用预防性维护计划，自动带入设备、工序和备件</div>
           <div style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -237,11 +237,11 @@ const MaintenanceWorkOrderV3 = {
       </div>
 
       <div style="margin-top:14px;padding:8px 12px;background:#f9fafb;border-radius:8px;font-size:12px;color:var(--text-muted);text-align:center;border:1px dashed var(--border);">
-        💡 提示：也可直接点击页面右上角「+ 新建工单」按钮快速创建
+        提示：也可直接点击页面右上角「+ 新建工单」按钮快速创建
       </div>
     </div>`;
 
-    showModal('📌 选择工单创建方式', body, [
+    showModal(icon('pin', 15) + ' 选择工单创建方式', body, [
       { text: '取消', cls: 'btn-secondary', action: closeModal }
     ], 'modal-xl');
   },
@@ -279,7 +279,7 @@ const MaintenanceWorkOrderV3 = {
     const todayStr = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     const secStyle = 'font-size:13px;font-weight:600;color:var(--text);padding-bottom:8px;border-bottom:2px solid var(--primary);margin-bottom:2px;display:flex;align-items:center;gap:8px;';
 
-    showModal('🔧 新建维修工单', `
+    showModal(icon('wrench', 15) + '新建维修工单', `
       <!-- ====== 工单类型（顶部突出） ====== -->
       <div style="margin-bottom:18px;">
         <div class="form-group" style="max-width:480px;">
@@ -290,14 +290,14 @@ const MaintenanceWorkOrderV3 = {
       </div>
 
       <!-- ====== 抬头信息 ====== -->
-      <div style="${secStyle}">📋 抬头信息</div>
+      <div style="${secStyle}">${icon('fileText', 15)} 抬头信息</div>
       <div class="form-grid" style="margin-top:12px;">
 
         <div class="form-group">
           <label style="font-weight:600;">设备 <span style="color:var(--danger);">*</span></label>
           <div style="display:flex;gap:6px;">
             <select id="woNewEq" onchange="MaintenanceWorkOrderV3._woOnEqChange()" style="flex:1;"><option value="">搜索/选择设备...</option>${eqOpts}</select>
-            <button type="button" onclick="toast('扫码功能需移动端支持')" style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:white;cursor:pointer;font-size:18px;" title="扫码选择设备">📷</button>
+            <button type="button" onclick="toast('扫码功能需移动端支持')" style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:white;cursor:pointer;font-size:18px;" title="扫码选择设备">${icon('camera', 15)}</button>
           </div>
         </div>
 
@@ -356,7 +356,7 @@ const MaintenanceWorkOrderV3 = {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <span style="font-size:12px;color:var(--text-secondary);">工序列表（至少一道方可保存）</span>
             <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm" style="background:#f0fdf4;color:#166534;border:1px solid #86efac;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woShowCommonOps()" title="从常用工序库快速添加">📋 常用工序库</button>
+              <button class="btn btn-sm" style="background:#f0fdf4;color:#166534;border:1px solid #86efac;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woShowCommonOps()" title="从常用工序库快速添加">${icon('fileText', 15)} 常用工序库</button>
               <button class="btn btn-sm" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woAddOperationRow()">+ 添加工序</button>
             </div>
           </div>
@@ -408,7 +408,7 @@ const MaintenanceWorkOrderV3 = {
             onclick="toast('附件上传功能将在后续版本实现')"
             onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
             onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-            <div style="font-size:32px;margin-bottom:6px;">📎</div>
+            <div style="font-size:32px;margin-bottom:6px;">${icon('paperclip', 40)}</div>
             <div style="font-size:13px;color:var(--text-secondary);">点击上传附件</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">支持图片、文档（故障照片、参考图纸等）</div>
           </div>
@@ -539,7 +539,7 @@ const MaintenanceWorkOrderV3 = {
         onmouseenter="this.style.background='#f0fdf4';this.style.borderColor='#86efac';"
         onmouseleave="this.style.background='white';this.style.borderColor='var(--border)';">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:600;font-size:13px;">🔧 ${esc(co.description)}</span>
+          <span style="font-weight:600;font-size:13px;">${icon('wrench', 15)} ${esc(co.description)}</span>
           <span style="font-size:11px;background:#f3f4f6;padding:2px 8px;border-radius:10px;color:var(--text-secondary);">${esc(co.category)} · ${co.avgHours}h</span>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${co.ops.slice(0,3).map(o=>esc(o)).join(' → ')}${co.ops.length>3?' …':''}</div>
@@ -547,7 +547,7 @@ const MaintenanceWorkOrderV3 = {
       </div>`;
     }).join('');
 
-    showModal('📋 常用工序库', `
+    showModal(icon('fileText', 15) + '常用工序库', `
       <div style="margin-bottom:10px;font-size:13px;color:var(--text-secondary);">
         选择常用工序模板，自动填入工序页签。${eqTypeName ? `<span style="color:#10b981;font-weight:600;">绿色高亮</span>为匹配「${esc(eqTypeName)}」的模板。` : ''}
       </div>
@@ -764,8 +764,8 @@ const MaintenanceWorkOrderV3 = {
     const crteNotifications = notificationV2Data.filter(n => n.STAT === 'CRTE');
 
     if (crteNotifications.length === 0) {
-      showModal('📋 引用通知单',
-        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">📭</div><div style="font-size:14px;color:var(--text-secondary);">当前没有待处理的通知单</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">所有通知单已转工单或已关闭</div></div>',
+      showModal(icon('fileText', 15) + '引用通知单',
+        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">' + icon('inbox', 40) + '</div><div style="font-size:14px;color:var(--text-secondary);">当前没有待处理的通知单</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">所有通知单已转工单或已关闭</div></div>',
         [{text:'关闭',cls:'btn-secondary',action:closeModal}]);
       return;
     }
@@ -794,7 +794,7 @@ const MaintenanceWorkOrderV3 = {
       </table>
     </div>`;
 
-    showModal('📋 选择通知单转为工单', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
+    showModal(icon('fileText', 15) + '选择通知单转为工单', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
   },
 
   /* ========== 方式二：从通知单转化 — 优化版（确认+补充+页签） ========== */
@@ -845,7 +845,7 @@ const MaintenanceWorkOrderV3 = {
       );
       if (matchingOps.length > 0) {
         commonOpsHint = `<div style="margin-top:8px;padding:10px 14px;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <span>💡 该故障现象常用的解决措施包括：<strong>${matchingOps.slice(0,3).map(co=>esc(co.description)).join('、')}</strong>${matchingOps.length>3?' 等'+(matchingOps.length-3)+'项':''}。是否从常用工序库引用？</span>
+          <span>该故障现象常用的解决措施包括：<strong>${matchingOps.slice(0,3).map(co=>esc(co.description)).join('、')}</strong>${matchingOps.length>3?' 等'+(matchingOps.length-3)+'项':''}。是否从常用工序库引用？</span>
           <button class="btn btn-sm" style="background:#f59e0b;color:#fff;border:none;padding:5px 14px;font-size:12px;font-weight:600;border-radius:16px;white-space:nowrap;" onclick="MaintenanceWorkOrderV3._woShowCommonOps()">引用常用工序 →</button>
         </div>`;
       }
@@ -856,10 +856,10 @@ const MaintenanceWorkOrderV3 = {
 
     const secStyle = 'font-size:13px;font-weight:600;color:var(--text);padding-bottom:8px;border-bottom:2px solid var(--primary);margin-bottom:2px;display:flex;align-items:center;gap:8px;';
 
-    showModal('📋 从通知单创建工单', `
+    showModal(icon('fileText', 15) + '从通知单创建工单', `
       <!-- 顶部：通知单号 + 查看详情 -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding:10px 14px;background:linear-gradient(135deg,#eff6ff,#dbeafe);border-radius:8px;border:1px solid #bfdbfe;">
-        <div style="font-size:14px;font-weight:700;color:#1e40af;">📋 从通知单创建工单</div>
+        <div style="font-size:14px;font-weight:700;color:#1e40af;">${icon('fileText', 15)} 从通知单创建工单</div>
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:13px;color:var(--text-secondary);">通知单号：<strong style="color:var(--primary-lighter);">${esc(n.QMNUM)}</strong></span>
           <button class="btn btn-sm" style="background:white;color:#2563eb;border:1px solid #93c5fd;padding:4px 12px;font-size:11px;font-weight:600;border-radius:14px;" onclick="closeModal();MaintenanceNotificationV3.detail('${n.id}')">查看通知单详情</button>
@@ -867,7 +867,7 @@ const MaintenanceWorkOrderV3 = {
       </div>
 
       <!-- ====== 通知单信息区（只读，自动带入） ====== -->
-      <div style="${secStyle}">📋 通知单信息（自动带入，只读）</div>
+      <div style="${secStyle}">${icon('fileText', 15)} 通知单信息（自动带入，只读）</div>
       <div class="form-grid" style="margin-top:12px;margin-bottom:20px;">
         <div class="form-group">
           <label style="font-size:11px;color:var(--text-muted);">通知单类型</label>
@@ -896,7 +896,7 @@ const MaintenanceWorkOrderV3 = {
       </div>
 
       <!-- ====== 工单补充信息区（需用户填写） ====== -->
-      <div style="${secStyle}">📝 工单补充信息（需填写）</div>
+      <div style="${secStyle}">${icon('fileText', 15)} 工单补充信息（需填写）</div>
       <div class="form-grid" style="margin-top:12px;margin-bottom:20px;">
         <div class="form-group">
           <label style="font-weight:600;">工单类型 <span style="color:var(--danger);">*</span></label>
@@ -953,7 +953,7 @@ const MaintenanceWorkOrderV3 = {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <span style="font-size:12px;color:var(--text-secondary);">工序列表（至少一道方可保存）</span>
             <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm" style="background:#f0fdf4;color:#166534;border:1px solid #86efac;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woShowCommonOps()" title="从常用工序库快速添加">📋 常用工序库</button>
+              <button class="btn btn-sm" style="background:#f0fdf4;color:#166534;border:1px solid #86efac;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woShowCommonOps()" title="从常用工序库快速添加">${icon('fileText', 15)} 常用工序库</button>
               <button class="btn btn-sm" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;padding:5px 12px;font-size:12px;" onclick="MaintenanceWorkOrderV3._woAddOperationRow()">+ 添加工序</button>
             </div>
           </div>
@@ -1005,7 +1005,7 @@ const MaintenanceWorkOrderV3 = {
             onclick="toast('附件上传功能将在后续版本实现')"
             onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
             onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-            <div style="font-size:32px;margin-bottom:6px;">📎</div>
+            <div style="font-size:32px;margin-bottom:6px;">${icon('paperclip', 40)}</div>
             <div style="font-size:13px;color:var(--text-secondary);">点击上传附件</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">支持图片、文档（故障照片、参考图纸等）</div>
           </div>
@@ -1116,8 +1116,8 @@ const MaintenanceWorkOrderV3 = {
     const publishedTL = (typeof taskListMockData !== 'undefined' ? taskListMockData : []).filter(t => t.PLNST === '已发布');
 
     if (publishedTL.length === 0) {
-      showModal('📑 引用任务清单',
-        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">📭</div><div style="font-size:14px;color:var(--text-secondary);">当前没有已发布的任务清单</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">请先在"设备主数据 → 任务清单"中创建并发布</div></div>',
+      showModal(icon('fileText', 15) + '引用任务清单',
+        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">' + icon('inbox', 40) + '</div><div style="font-size:14px;color:var(--text-secondary);">当前没有已发布的任务清单</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">请先在"设备主数据 → 任务清单"中创建并发布</div></div>',
         [{text:'关闭',cls:'btn-secondary',action:closeModal}]);
       return;
     }
@@ -1145,7 +1145,7 @@ const MaintenanceWorkOrderV3 = {
       </table>
     </div>`;
 
-    showModal('📑 选择任务清单模板', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
+    showModal(icon('fileText', 15) + '选择任务清单模板', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
   },
 
   _selectTaskList(tlId) {
@@ -1245,7 +1245,7 @@ const MaintenanceWorkOrderV3 = {
     <!-- 任务清单信息卡（确认源头） -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding:10px 14px;background:linear-gradient(135deg,#f5f3ff,#ede9fe);border-radius:8px;border:1px solid #c4b5fd;">
       <div>
-        <div style="font-size:14px;font-weight:700;color:#5b21b6;">📑 从任务清单创建工单</div>
+        <div style="font-size:14px;font-weight:700;color:#5b21b6;">${icon('fileText', 15)} 从任务清单创建工单</div>
         <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
           编码：<strong>${esc(tl.PLNNR)}</strong> | 版本：<strong>${esc(tl.PLNAL)}</strong> | ${tlTypeName} · ${tlUsageName}
           <span style="margin-left:10px;">| 清单描述：<strong>${esc(tl.PLTXT)}</strong></span>
@@ -1255,7 +1255,7 @@ const MaintenanceWorkOrderV3 = {
     </div>
 
     <!-- ====== 任务清单只读信息 ====== -->
-    <div style="${secStyle}">📋 任务清单信息（自动带入，只读）</div>
+    <div style="${secStyle}">${icon('fileText', 15)} 任务清单信息（自动带入，只读）</div>
     <div class="form-grid" style="margin-top:10px;margin-bottom:18px;">
       <div class="form-group">
         <label style="font-size:11px;color:var(--text-muted);">清单类型</label>
@@ -1276,7 +1276,7 @@ const MaintenanceWorkOrderV3 = {
     </div>
 
     <!-- ====== 工单抬头信息 ====== -->
-    <div style="${secStyle}">📝 工单抬头信息（需确认/补充）</div>
+    <div style="${secStyle}">${icon('fileText', 15)} 工单抬头信息（需确认/补充）</div>
     <div class="form-grid" style="margin-top:12px;margin-bottom:20px;">
       <div class="form-group">
         <label style="font-weight:600;">工单类型 <span style="color:var(--danger);">*</span></label>
@@ -1410,14 +1410,14 @@ const MaintenanceWorkOrderV3 = {
           onclick="toast('附件上传功能将在后续版本实现')"
           onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
           onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-          <div style="font-size:32px;margin-bottom:6px;">📎</div>
+          <div style="font-size:32px;margin-bottom:6px;">${icon('paperclip', 40)}</div>
           <div style="font-size:13px;color:var(--text-secondary);">点击上传附件</div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">支持图片、文档（作业指导书、参考图纸等）</div>
         </div>
       </div>
     </div>`;
 
-    showModal('📑 从任务清单创建工单', body, [
+    showModal(icon('fileText', 15) + '从任务清单创建工单', body, [
       {text:'取消',cls:'btn-secondary',action:closeModal},
       {text:'保存为草稿',cls:'btn-secondary',style:'background:#f3f4f6;color:#374151;border:1px solid #d1d5db;',action:()=>{ MaintenanceWorkOrderV3._doCreateFromTaskList('${tl.id}','draft'); }},
       {text:'保存',cls:'btn-primary',action:()=>{ MaintenanceWorkOrderV3._doCreateFromTaskList('${tl.id}','full'); }}
@@ -1554,8 +1554,8 @@ const MaintenanceWorkOrderV3 = {
     const activePlans = pmPlanData.filter(p => p.status === 'active');
 
     if (activePlans.length === 0) {
-      showModal('🔧 引用维护计划',
-        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">📭</div><div style="font-size:14px;color:var(--text-secondary);">当前没有已生效的维护计划</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">请先在"预防性维护计划"中创建并启用计划</div></div>',
+      showModal(icon('wrench', 15) + '引用维护计划',
+        '<div style="text-align:center;padding:40px;"><div style="font-size:48px;margin-bottom:16px;">' + icon('inbox', 40) + '</div><div style="font-size:14px;color:var(--text-secondary);">当前没有已生效的维护计划</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">请先在"预防性维护计划"中创建并启用计划</div></div>',
         [{text:'关闭',cls:'btn-secondary',action:closeModal}]);
       return;
     }
@@ -1573,7 +1573,7 @@ const MaintenanceWorkOrderV3 = {
       const planTypeLabel = p.planType === 'counter'
         ? '基于计数器（'+esc(p.cycleUnit)+'）' : '基于时间（每'+p.cycleValue+p.cycleUnit+'）';
       const tlInfo = p.associatedTaskList
-        ? `<span style="color:#7c3aed;font-size:11px;">📑 ${esc(p.associatedTaskList.PLNNR)}</span>`
+        ? `<span style="color:#7c3aed;font-size:11px;">${icon('fileText', 12)} ${esc(p.associatedTaskList.PLNNR)}</span>`
         : '<span style="color:var(--text-muted);font-size:11px;">—</span>';
       return `<tr style="cursor:pointer;" onclick="closeModal();MaintenanceWorkOrderV3._selectPlan('${p.id}')"
         onmouseenter="this.style.background='#f0fdf4'" onmouseleave="this.style.background='white'">
@@ -1598,7 +1598,7 @@ const MaintenanceWorkOrderV3 = {
       </table>
     </div>`;
 
-    showModal('🔧 选择维护计划生成工单', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
+    showModal(icon('wrench', 15) + '选择维护计划生成工单', body, [{text:'取消',cls:'btn-secondary',action:closeModal}], 'modal-lg');
   },
 
   /* ----- _selectPlan：维护计划信息确认 + 工单补充 + 多页签 ----- */
@@ -1771,7 +1771,7 @@ const MaintenanceWorkOrderV3 = {
     <!-- 计划信息卡 -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding:10px 14px;background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-radius:8px;border:1px solid #6ee7b7;">
       <div>
-        <div style="font-size:14px;font-weight:700;color:#065f46;">🔧 从维护计划生成工单</div>
+        <div style="font-size:14px;font-weight:700;color:#065f46;">${icon('wrench', 15)} 从维护计划生成工单</div>
         <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
           计划编号：<strong>${esc(plan.code)}</strong> | 版本：<strong>${esc(plan.version)}</strong> | ${esc(plan.maintenanceTypeName)} · ${planTypeDesc}
         </div>
@@ -1780,7 +1780,7 @@ const MaintenanceWorkOrderV3 = {
     </div>
 
     <!-- ====== 维护计划信息区（只读） ====== -->
-    <div style="${secStyle}">📋 维护计划信息（自动带入，只读）</div>
+    <div style="${secStyle}">${icon('fileText', 15)} 维护计划信息（自动带入，只读）</div>
     <div class="form-grid" style="margin-top:10px;margin-bottom:18px;">
       <div class="form-group">
         <label style="font-size:11px;color:var(--text-muted);">计划描述</label>
@@ -1818,7 +1818,7 @@ const MaintenanceWorkOrderV3 = {
     </div>
 
     <!-- ====== 工单补充信息区 ====== -->
-    <div style="${secStyle}">📝 工单补充信息（需确认/填写）</div>
+    <div style="${secStyle}">${icon('fileText', 15)} 工单补充信息（需确认/填写）</div>
     <div class="form-grid" style="margin-top:12px;margin-bottom:20px;">
       <div class="form-group">
         <label style="font-weight:600;">工单类型 <span style="color:var(--danger);">*</span></label>
@@ -1944,14 +1944,14 @@ const MaintenanceWorkOrderV3 = {
           onclick="toast('附件上传功能将在后续版本实现')"
           onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
           onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-          <div style="font-size:32px;margin-bottom:6px;">📎</div>
+          <div style="font-size:32px;margin-bottom:6px;">${icon('paperclip', 40)}</div>
           <div style="font-size:13px;color:var(--text-secondary);">点击上传附件</div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">支持图片、文档（作业指导书、参考图纸等）</div>
         </div>
       </div>
     </div>`;
 
-    showModal('🔧 从维护计划创建工单', body, [
+    showModal(icon('wrench', 15) + '从维护计划创建工单', body, [
       {text:'取消',cls:'btn-secondary',action:closeModal},
       {text:'保存为草稿',cls:'btn-secondary',style:'background:#f3f4f6;color:#374151;border:1px solid #d1d5db;',action:()=>{ MaintenanceWorkOrderV3._doCreateFromPlan('${plan.id}','draft'); }},
       {text:'保存',cls:'btn-primary',action:()=>{ MaintenanceWorkOrderV3._doCreateFromPlan('${plan.id}','full'); }}
@@ -2102,8 +2102,8 @@ const MaintenanceWorkOrderV3 = {
     const currentStep=statSteps.indexOf(wo.STAT);
 
     let sourceInfo = '手动创建';
-    if (srcTL) sourceInfo = '📑 任务清单: '+esc(srcTL.PLNNR)+' — '+esc(srcTL.PLTXT);
-    else if (srcNotif) sourceInfo = '📋 通知单: '+esc(srcNotif.QMNUM);
+    if (srcTL) sourceInfo = icon('fileText', 15) + ' 任务清单: '+esc(srcTL.PLNNR)+' — '+esc(srcTL.PLTXT);
+    else if (srcNotif) sourceInfo = icon('fileText', 15) + ' 通知单: '+esc(srcNotif.QMNUM);
 
     return `
     <div style="margin-bottom:16px;">
@@ -2180,7 +2180,7 @@ const MaintenanceWorkOrderV3 = {
           onclick="toast('附件上传功能将在后续版本实现')"
           onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
           onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-          <div style="font-size:32px;margin-bottom:6px;">📎</div>
+          <div style="font-size:32px;margin-bottom:6px;">${icon('paperclip', 40)}</div>
           <div style="font-size:13px;color:var(--text-secondary);">点击上传附件</div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">支持图片、文档（作业指导书、参考图纸等）</div>
         </div>
@@ -2190,7 +2190,7 @@ const MaintenanceWorkOrderV3 = {
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${attachments.map(a => `
               <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-radius:6px;font-size:13px;">
-                <span style="font-size:18px;">📄</span>
+                <span style="font-size:18px;">${icon('fileText', 15)}</span>
                 <span style="flex:1;">${esc(a.name||'附件')}</span>
                 <span style="color:var(--text-muted);font-size:11px;">${esc(a.uploadTime||'')}</span>
               </div>
@@ -2202,9 +2202,9 @@ const MaintenanceWorkOrderV3 = {
 
   _buildHeaderTab(wo,eq,srcNotif,srcTL) {
     let sourceLine='-';
-    if(srcTL)sourceLine='📑 任务清单: '+esc(srcTL.PLNNR)+' — '+esc(srcTL.PLTXT);
-    else if(srcNotif)sourceLine='📋 通知单: '+esc(srcNotif.QMNUM);
-    else sourceLine='✍️ 手工创建';
+    if(srcTL)sourceLine=icon('fileText', 15) + ' 任务清单: '+esc(srcTL.PLNNR)+' — '+esc(srcTL.PLTXT);
+    else if(srcNotif)sourceLine=icon('fileText', 15) + ' 通知单: '+esc(srcNotif.QMNUM);
+    else sourceLine=icon('edit', 15) + ' 手工创建';
 
     // Build fault chain display
     const hasFaultChain = wo.faultPhenomenonCode || wo.faultCauseCode || wo.faultSolutionCode;
@@ -2212,7 +2212,7 @@ const MaintenanceWorkOrderV3 = {
     if (hasFaultChain) {
       faultChainHtml = `
       <div style="grid-column:1/-1;background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border:1px solid #bae6fd;border-radius:8px;padding:14px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:var(--primary-lighter);">🔍 故障分析链</div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:var(--primary-lighter);">${icon('search', 15)} 故障分析链</div>
         <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
           <span style="padding:4px 10px;background:#fee2e2;border-radius:4px;color:#dc2626;">${wo.faultPhenomenonCode ? esc(getCatalogFullName('A', wo.faultPhenomenonCode)) : '—'}</span>
           <span style="color:var(--text-muted);">→</span>
@@ -2224,7 +2224,7 @@ const MaintenanceWorkOrderV3 = {
     } else if (srcNotif && srcNotif.faultPhenomenonCode) {
       faultChainHtml = `
       <div style="grid-column:1/-1;background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border:1px solid #bae6fd;border-radius:8px;padding:14px;">
-        <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:var(--primary-lighter);">🔍 故障分析链（来自通知单）</div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:var(--primary-lighter);">${icon('search', 15)} 故障分析链（来自通知单）</div>
         <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
           <span style="padding:4px 10px;background:#fee2e2;border-radius:4px;color:#dc2626;">${esc(getCatalogFullName('A', srcNotif.faultPhenomenonCode))}</span>
           <span style="color:var(--text-muted);">→</span>
@@ -2264,7 +2264,7 @@ const MaintenanceWorkOrderV3 = {
     const isEditable=wo.STAT==='CRTE'||wo.STAT==='REL';
     if(ops.length===0) {
       return `<div style="text-align:center;padding:40px;color:var(--text-muted);">
-        <div style="font-size:36px;margin-bottom:8px;">🛠️</div><div style="font-size:13px;margin-bottom:12px;">暂无工序</div>
+        <div style="font-size:36px;margin-bottom:8px;">${icon('wrench', 40)}</div><div style="font-size:13px;margin-bottom:12px;">暂无工序</div>
         ${isEditable?`<button class="btn btn-blue btn-sm" onclick="MaintenanceWorkOrderV3._addOperation('${wo.id}')">+ 添加工序</button>`:''}
       </div>`;
     }
@@ -2283,7 +2283,7 @@ const MaintenanceWorkOrderV3 = {
     html+=`</tbody></table></div>`;
     // 常见工序库
     html+=`<div style="margin-top:16px;padding:14px;background:#f0f9ff;border-radius:8px;border:1px solid #bae6fd;">
-      <div style="font-weight:600;font-size:13px;color:var(--primary-lighter);margin-bottom:10px;">💡 常见工序库（点击快速引用）</div>
+      <div style="font-weight:600;font-size:13px;color:var(--primary-lighter);margin-bottom:10px;">${icon('info', 15)} 常见工序库（点击快速引用）</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
         ${commonOperationLibrary.map(cl=>`
           <button onclick="MaintenanceWorkOrderV3._useCommonOps('${wo.id}','${cl.keyword}')" style="padding:5px 12px;border:1px solid #93c5fd;background:white;border-radius:20px;cursor:pointer;font-size:12px;transition:all .15s;"
@@ -2302,7 +2302,7 @@ const MaintenanceWorkOrderV3 = {
     const isEditable=wo.STAT==='CRTE'||wo.STAT==='REL';
     if(mats.length===0){
       return `<div style="text-align:center;padding:40px;color:var(--text-muted);">
-        <div style="font-size:36px;margin-bottom:8px;">📦</div><div style="font-size:13px;margin-bottom:12px;">暂无物料组件</div>
+        <div style="font-size:36px;margin-bottom:8px;">${icon('package', 40)}</div><div style="font-size:13px;margin-bottom:12px;">暂无物料组件</div>
         ${isEditable?`<button class="btn btn-blue btn-sm" onclick="MaintenanceWorkOrderV3._addMaterial('${wo.id}')">+ 添加物料</button>`:''}
       </div>`;
     }
@@ -2323,7 +2323,7 @@ const MaintenanceWorkOrderV3 = {
   _buildSafetyTab(wo) {
     const isEditable=wo.STAT!=='CLSD';
     return `<div style="padding:8px 0;">
-      <div style="font-weight:600;font-size:14px;margin-bottom:12px;color:var(--danger);">⚠ 安全措施</div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:12px;color:var(--danger);">${icon('alert', 15)} 安全措施</div>
       <textarea id="wo3SafetyMeasures" rows="6" placeholder="记录隔离、锁定、挂牌、危险警示、个人防护装备(PPE)等信息..."
         style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-size:13px;line-height:1.6;resize:vertical;" ${isEditable?'':'readonly'}>${esc(wo.safetyMeasures||'')}</textarea>
       ${isEditable?`<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="MaintenanceWorkOrderV3._saveSafety('${wo.id}')">保存安全措施</button>`:''}

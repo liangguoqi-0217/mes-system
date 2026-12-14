@@ -17,8 +17,8 @@ const MaintPreventive = {
         <div><div style="font-size:18px;font-weight:700;">预防性维护计划</div><div style="font-size:13px;opacity:0.8;">维修流程 → 预防性维护计划 | 策略配置 · 计划调度 · 工单生成 · 执行日历</div></div>
         <div style="display:flex;gap:8px;">
           ${this.tab==='plan'?`<button class="btn btn-blue" onclick="MaintPreventive.createPlan()">+ 新增维护计划</button>`:''}
-          ${this.tab==='schedule'?`<button class="btn btn-blue" onclick="MaintPreventive.createSchedule()">+ 新增调度方案</button><button class="btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.4);" onclick="MaintPreventive.runDailyAutoGen()">🔍 一键扫描生成</button>`:''}
-          ${this.tab==='auto'?`<button class="btn btn-blue" onclick="MaintPreventive.manualGen()">手动触发生成</button><button class="btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.4);" onclick="MaintPreventive.runDailyAutoGen()">🔍 一键扫描生成</button>`:''}
+          ${this.tab==='schedule'?`<button class="btn btn-blue" onclick="MaintPreventive.createSchedule()">+ 新增调度方案</button><button class="btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.4);" onclick="MaintPreventive.runDailyAutoGen()">${icon('search', 15)} 一键扫描生成</button>`:''}
+          ${this.tab==='auto'?`<button class="btn btn-blue" onclick="MaintPreventive.manualGen()">手动触发生成</button><button class="btn" style="background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.4);" onclick="MaintPreventive.runDailyAutoGen()">${icon('search', 15)} 一键扫描生成</button>`:''}
         </div>
       </div>
       <div style="display:flex;gap:0;padding:0 24px;background:white;border-bottom:2px solid var(--border);flex-shrink:0;">
@@ -893,7 +893,7 @@ const MaintPreventive = {
         <div class="form-group"><label>生成周期</label><select id="mgPeriod"><option value="current">本次单次补单</option><option value="backlog">补全往期漏单</option></select></div>
       </div>
       <div style="margin-top:12px;padding:8px 12px;background:#f0fdf4;border-radius:6px;font-size:13px;color:#166534;">
-        ⏳ 系统将根据调度方案的触发规则，自动生成对应设备的预防性维护工单（状态：编辑中）。
+        系统将根据调度方案的触发规则，自动生成对应设备的预防性维护工单（状态：编辑中）。
       </div>
     `, [
       { text: '取消', cls: 'btn-secondary', action: closeModal },
@@ -905,11 +905,11 @@ const MaintPreventive = {
         if (!plan) { toast('未找到关联的维护计划！'); return; }
         const result = this._createPMWorkOrder(plan, sched, true, false);
         if (result.success) {
-          toast(`✅ 工单 ${result.AUFNR} 已生成！（计划：${plan.name}，设备：${result.eqName}）`);
+          toast(`工单 ${result.AUFNR} 已生成！（计划：${plan.name}，设备：${result.eqName}）`);
         } else if (result.blocked) {
-          toast(`⚠ 该计划已有工单 ${result.AUFNR}，如需强制生成请从计划列表操作`);
+          toast(`该计划已有工单 ${result.AUFNR}，如需强制生成请从计划列表操作`);
         } else {
-          toast(`❌ 生成失败：${result.msg}`);
+          toast(`生成失败：${result.msg}`);
         }
         closeModal(); this._refreshContent();
       }}
@@ -934,9 +934,9 @@ const MaintPreventive = {
       log.orderCode = result.AUFNR; log.orderId = result.id;
       log.actualGenTime = new Date().toISOString().substring(0, 19).replace('T', ' ');
       log.failReason = '';
-      toast(`✅ 重新生成成功！工单 ${result.AUFNR}`);
+      toast(`重新生成成功！工单 ${result.AUFNR}`);
     } else {
-      toast(`❌ 重新生成失败：${result.msg}`);
+      toast(`重新生成失败：${result.msg}`);
     }
     this._refreshContent();
   },
@@ -952,11 +952,11 @@ const MaintPreventive = {
       log.orderCode = result.AUFNR; log.orderId = result.id;
       log.actualGenTime = new Date().toISOString().substring(0, 19).replace('T', ' ');
       log.operator = '当前用户';
-      toast(`✅ 工单 ${result.AUFNR} 已生成！`);
+      toast(`工单 ${result.AUFNR} 已生成！`);
     } else if (result.blocked) {
-      toast(`⚠ 该计划已有工单 ${result.AUFNR}`);
+      toast(`该计划已有工单 ${result.AUFNR}`);
     } else {
-      toast(`❌ 生成失败：${result.msg}`);
+      toast(`生成失败：${result.msg}`);
     }
     this._refreshContent();
   },
@@ -1140,7 +1140,7 @@ const MaintPreventive = {
     if (window.App && App.notifications) {
       App.notifications.unshift({
         id: Date.now(),
-        type: 'info', icon: '🔧',
+        type: 'info', icon: icon('wrench', 15),
         title: `维护计划 ${plan.code} 已${isManual ? '手动' : '自动'}生成工单 ${AUFNR}`,
         desc: `设备：${eq.name}，计划：${plan.name}`,
         time: nowStr.substring(0, 16),
@@ -1175,7 +1175,7 @@ const MaintPreventive = {
 
     showModal('生成预防性维护工单', `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:16px;">
-        <div style="font-size:14px;font-weight:700;margin-bottom:8px;">📋 工单预览</div>
+        <div style="font-size:14px;font-weight:700;margin-bottom:8px;">${icon('fileText', 15)} 工单预览</div>
         <table style="width:100%;font-size:13px;">
           <tr><td style="padding:4px 8px;color:var(--text-secondary);width:80px;">类型</td><td style="font-weight:600;">PM01 - 预防性维护工单</td></tr>
           <tr><td style="padding:4px 8px;color:var(--text-secondary);">计划</td><td>${esc(plan.code)} ${esc(plan.name)}</td></tr>
@@ -1188,7 +1188,7 @@ const MaintPreventive = {
       </div>
       ${dup.blocked ? `
       <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px;margin-bottom:12px;">
-        <div style="font-size:13px;color:#991b1b;">⚠ ${esc(dup.reason)}</div>
+        <div style="font-size:13px;color:#991b1b;">${esc(dup.reason)}</div>
         <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">您仍可强制生成新工单，但不建议重复操作。</div>
       </div>` : `
       <div style="color:var(--text-secondary);font-size:12px;margin-bottom:12px;">确认后将立即生成工单，附带计划中配置的工序及备件清单。</div>`}
@@ -1198,11 +1198,11 @@ const MaintPreventive = {
         action: () => {
           const result = this._createPMWorkOrder(plan, sched, true, dup.blocked);
           if (result.success) {
-            toast(`✅ 工单 ${result.AUFNR} 已生成！（计划：${plan.name}，设备：${result.eqName}）`);
+            toast(`工单 ${result.AUFNR} 已生成！（计划：${plan.name}，设备：${result.eqName}）`);
           } else if (result.blocked) {
-            toast(`⚠ 该计划已有工单 ${result.AUFNR}，生成被阻止`);
+            toast(`该计划已有工单 ${result.AUFNR}，生成被阻止`);
           } else {
-            toast(`❌ 生成失败：${result.msg}`);
+            toast(`生成失败：${result.msg}`);
           }
           closeModal(); this._refreshContent();
         }
@@ -1253,10 +1253,10 @@ const MaintPreventive = {
     });
 
     let msg = `扫描完成：${activeSchedules.length} 个调度方案`;
-    if (created > 0) msg += `\n✅ 已生成 ${created} 条新工单`;
-    if (skipped > 0) msg += `\n⏭ 跳过 ${skipped} 条（不满足条件或已存在未关闭工单）`;
-    if (failed > 0) msg += `\n❌ 失败 ${failed} 条`;
-    if (created === 0 && failed === 0) msg += '\n📭 当前无符合条件的计划';
+    if (created > 0) msg += `\n已生成 ${created} 条新工单`;
+    if (skipped > 0) msg += `\n跳过 ${skipped} 条（不满足条件或已存在未关闭工单）`;
+    if (failed > 0) msg += `\n失败 ${failed} 条`;
+    if (created === 0 && failed === 0) msg += '\n当前无符合条件的计划';
 
     showModal('一键扫描生成结果', `
       <div style="padding:8px 0;">
@@ -1265,10 +1265,10 @@ const MaintPreventive = {
             background:${r.success?'#f0fdf4':r.action==='skipped'?'#f8fafc':'#fef2f2'};
             border:1px solid ${r.success?'#bbf7d0':r.action==='skipped'?'#e2e8f0':'#fecaca'};">
             ${r.success
-              ? `✅ <b>${r.AUFNR}</b> — ${esc(r.eqName)}（${esc(r.eqCode)}）`
+              ? `<b>${r.AUFNR}</b> — ${esc(r.eqName)}（${esc(r.eqCode)}）`
               : r.action === 'skipped'
-              ? `⏭ ${esc(r.reason||'已跳过')}`
-              : `❌ ${esc(r.msg||'生成失败')}`}
+              ? `${esc(r.reason||'已跳过')}`
+              : `${esc(r.msg||'生成失败')}`}
           </div>`).join('')}
       </div>
     `, [
@@ -1303,7 +1303,7 @@ const MaintPreventive = {
     workOrderV2Data.filter(wo => wo.AUART === 'PM01' && wo.EQUNR).forEach(wo => {
       const woDate = wo.GSTRP ? new Date(wo.GSTRP) : null;
       if (woDate && woDate.getFullYear() === year && woDate.getMonth() === month - 1) {
-        events.push({ day: woDate.getDate(), type: 'workorder', label: `🔧 ${wo.AUFNR}`, equip: wo.EQKTX, aufnr: wo.AUFNR, status: wo.STAT_TXT });
+        events.push({ day: woDate.getDate(), type: 'workorder', label: `${wo.AUFNR}`, equip: wo.EQKTX, aufnr: wo.AUFNR, status: wo.STAT_TXT });
       }
     });
 
@@ -1318,11 +1318,11 @@ const MaintPreventive = {
       calHtml += `<div style="min-height:80px;border:1px solid var(--border);padding:6px 8px;cursor:pointer;${isToday?'background:#eff6ff;border-color:#3b82f6;':''}" onclick="MaintPreventive._calendarDayClick(${year},${month},${d})">
         <div style="font-weight:${isToday?'700':'500'};font-size:13px;color:${isToday?'var(--primary)':'var(--text)'};margin-bottom:4px;">${d}</div>
         ${dayEvents.slice(0, 3).map(e => {
-          let bg, fg, icon = '';
+          let bg, fg, iconHtml = '';
           if (e.type === 'schedule') { bg = '#dbeafe'; fg = '#1e40af'; }
-          else if (e.type === 'workorder') { bg = '#d1fae5'; fg = '#065f46'; icon = '🔧 '; }
+          else if (e.type === 'workorder') { bg = '#d1fae5'; fg = '#065f46'; iconHtml = icon('wrench', 12) + ' '; }
           else { bg = '#fef3c7'; fg = '#92400e'; }
-          return `<div style="font-size:10px;padding:2px 4px;border-radius:3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:${bg};color:${fg};" title="${esc(e.label)} ${e.status||''}">${icon}${esc(e.label.substring(0, 14))}</div>`;
+          return `<div style="font-size:10px;padding:2px 4px;border-radius:3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:${bg};color:${fg};" title="${esc(e.label)} ${e.status||''}">${iconHtml}${esc(e.label.substring(0, 14))}</div>`;
         }).join('')}
         ${dayEvents.length > 3 ? `<div style="font-size:10px;color:var(--text-muted);">+${dayEvents.length-3}项</div>` : ''}
       </div>`;

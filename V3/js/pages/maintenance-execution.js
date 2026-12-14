@@ -119,7 +119,7 @@ const MfExecution = {
               <div><label style="font-size:11px;color:var(--text-secondary);">执行情况</label><textarea rows="2" style="width:100%;font-size:12px;" placeholder="填写执行情况">${esc(st.content||'')}</textarea></div>
               <div><label style="font-size:11px;color:var(--text-secondary);">异常问题</label><textarea rows="2" style="width:100%;font-size:12px;" placeholder="异常描述（如有）">${esc(st.issue||'')}</textarea></div>
             </div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${o.safetyTip?'⚠ 安全提示：'+esc(o.safetyTip):''} ${o.require?'📋 要求：'+esc(o.require):''}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${o.safetyTip?icon('alert', 12)+' 安全提示：'+esc(o.safetyTip):''} ${o.require?icon('fileText', 12)+' 要求：'+esc(o.require):''}</div>
           </div>`}).join('')}
         </div>
 
@@ -128,7 +128,7 @@ const MfExecution = {
 
         <div class="section-title" style="margin-top:12px;">多媒体留证</div>
         <div style="padding:12px;border:1px dashed var(--border);border-radius:6px;text-align:center;font-size:13px;color:var(--text-muted);">
-          + 上传施工前后照片/视频（点击上传）<br>${(d.execLog?.photos||[]).map(p=>`<span style="color:var(--primary-lighter);">📷 ${esc(p)}</span> `).join('')}
+          + 上传施工前后照片/视频（点击上传）<br>${(d.execLog?.photos||[]).map(p=>`<span style="color:var(--primary-lighter);">${icon('camera', 12)} ${esc(p)}</span> `).join('')}
         </div>
 
         <div class="section-title" style="margin-top:12px;">工时报工</div>

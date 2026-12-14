@@ -197,7 +197,7 @@ const RegDocList = {
       </div>
 
       <div style="margin-top:20px;display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:#f8fafc;">
-        <div style="font-size:22px;">📄</div>
+        <div style="font-size:22px;">${icon('fileText', 15)}</div>
         <div style="flex:1;min-width:0;">
           <div style="font-size:13.5px;font-weight:600;color:var(--text);word-break:break-all;">${esc(d.attach ? d.attach.name : '—')}</div>
           <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">PDF · ${d.attach ? d.attach.pages : 0} 页 · ${esc(d.attach ? d.attach.size : '')}</div>

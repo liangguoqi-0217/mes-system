@@ -264,7 +264,7 @@ const ScheduledJob = {
   render() {
     if (!isJobAdmin()) {
       return '<div style="padding:60px 20px;text-align:center;color:var(--text-secondary);">'
-        + '<div style="font-size:44px;margin-bottom:12px;">🔒</div>'
+        + '<div style="font-size:44px;margin-bottom:12px;">' + icon('lock', 40) + '</div>'
         + '<div style="font-size:18px;font-weight:700;color:var(--text);">无访问权限</div>'
         + '<div style="font-size:13px;margin-top:6px;">定时JOB管理仅对系统管理员开放。</div></div>';
     }

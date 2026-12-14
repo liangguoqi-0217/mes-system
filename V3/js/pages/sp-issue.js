@@ -13,7 +13,7 @@ const ISSUE_TYPE_MAP = {
   'consume-internal-order': { label: '领取即消耗-内部订单', desc: '创建移动类型 261 预留，消耗到内部订单', moveType: '261', icon: '◈' },
   'consume-cost-center':    { label: '领取即消耗-成本中心', desc: '创建移动类型 201 预留，消耗到成本中心', moveType: '201', icon: '◇' },
   'staging-move':           { label: '领至暂存间', desc: '库位间转移预留（A 库位 → B 库位），不关联流程订单', moveType: '311', icon: '⇄' },
-  'staging-process-order':  { label: '按生产指令领至暂存间', desc: '按流程订单领料至暂存间，需填写流程订单编号', moveType: '311', icon: '⚙' }
+  'staging-process-order':  { label: '按生产指令领至暂存间', desc: '按流程订单领料至暂存间，需填写流程订单编号', moveType: '311', icon: icon('settings', 15) }
 };
 
 const ISSUE_DEPT_OPTIONS = ['生产一部', '生产二部', '生产三部', '质量部', '设备部'];
@@ -229,10 +229,10 @@ const SpIssue = {
           ${cards}
         </div>
         <div style="margin-top:14px;padding:8px 12px;background:#f9fafb;border-radius:8px;font-size:12px;color:var(--text-muted);text-align:center;border:1px dashed var(--border);">
-          💡 提示：领料单创建后自动调用 SAP 创建预留接口，返回预留编号后单据方生效
+          提示：领料单创建后自动调用 SAP 创建预留接口，返回预留编号后单据方生效
         </div>
       </div>`;
-    showModal('📌 选择领料方式', body, [{ text: '取消', cls: 'btn-secondary', action: closeModal }], 'modal-xl');
+    showModal(icon('pin', 15) + ' 选择领料方式', body, [{ text: '取消', cls: 'btn-secondary', action: closeModal }], 'modal-xl');
   },
 
   /* ---------------- 表单弹窗 ---------------- */

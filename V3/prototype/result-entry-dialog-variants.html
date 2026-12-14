@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>检验结果录入弹窗 · 四种信息架构 Demo</title>
+<style>
+  :root{
+    --navy:#1E3A5F; --navy-2:#2D5A87;
+    --bg:#f8fafc; --line:#e5e7eb; --line-2:#f1f5f9;
+    --ink:#1f2937; --sub:#6b7280; --muted:#9ca3af;
+    --ok:#16a34a; --ok-bg:#f0fdf4; --bad:#dc2626; --bad-bg:#fef2f2;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5;}
+  .qm-ico{display:inline-block;vertical-align:-2px;flex-shrink:0;}
+
+  /* ===== 演示页外壳 ===== */
+  .stage{max-width:1320px;margin:0 auto;padding:24px 28px 60px;}
+  .stage-h{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
+  .stage-h h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.3px;}
+  .stage-h .tag{font-size:12px;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:5px;padding:2px 9px;}
+  .stage-sub{font-size:13px;color:var(--sub);margin:0 0 18px;}
+  .switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+  .switch button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:9px 15px;font-size:13px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;transition:.15s;}
+  .switch button .k{font-weight:600;}
+  .switch button .d{font-size:11.5px;color:var(--muted);}
+  .switch button.on{border-color:var(--navy);background:#f3f6fa;box-shadow:inset 0 0 0 1px var(--navy);}
+  .switch button.on .k{color:var(--navy);}
+  .note{font-size:12px;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:7px;padding:10px 14px;margin-bottom:20px;line-height:1.7;}
+  .note b{color:var(--navy);}
+
+  /* ===== 弹窗外壳（演示内联展示，非 fixed） ===== */
+  .modal{background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 30px rgba(15,23,42,.08);overflow:hidden;}
+  .modal-head{padding:15px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;}
+  .modal-head h2{font-size:17px;font-weight:600;margin:0;letter-spacing:.2px;}
+  .modal-head .no{font-family:ui-monospace,Consolas,monospace;color:var(--navy);font-size:14px;}
+  .modal-head .x{margin-left:auto;width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--sub);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .modal-body{padding:20px 22px;}
+  .modal-foot{padding:13px 22px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:10px;background:#fcfdfe;}
+
+  /* ===== 按钮 ===== */
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:7px 16px;font-size:13px;cursor:pointer;}
+  .btn:hover{background:var(--bg);}
+  .btn-primary{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .btn-primary:hover{background:var(--navy-2);}
+  .btn-sm{padding:4px 10px;font-size:12px;}
+
+  /* ===== 通用：面包屑 / 上下文条 ===== */
+  .crumb{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);flex-wrap:wrap;}
+  .crumb .seg{display:inline-flex;align-items:center;gap:5px;}
+  .crumb .seg.cur{color:var(--navy);font-weight:600;}
+  .crumb .arr{color:var(--muted);}
+  .ctxbar{margin-top:12px;display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);padding:11px 14px;background:var(--bg);border:1px solid var(--line);border-radius:7px;}
+  .ctxbar b{color:var(--ink);font-weight:600;}
+  .divider{height:1px;background:var(--line);margin:18px 0;}
+
+  /* ===== 工序切换 tabs ===== */
+  .op-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 2px;}
+  .op-tab{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 13px;font-size:12.5px;color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .op-tab .onum{font-family:ui-monospace,Consolas,monospace;color:var(--muted);}
+  .op-tab.on{background:#f3f6fa;border-color:var(--navy);color:var(--navy);font-weight:600;}
+  .op-tab.on .onum{color:var(--navy);}
+
+  /* ===== 记录方式徽章（克制） ===== */
+  .mode{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--sub);background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 7px;white-space:nowrap;}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--navy-2);}
+  .spec{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--sub);}
+  .unit{font-size:12px;color:var(--sub);}
+  .vd{font-size:12px;color:var(--muted);font-weight:600;min-width:34px;display:inline-block;text-align:center;}
+  .vd.ok{color:var(--ok);}
+  .vd.bad{color:var(--bad);}
+
+  /* ===== 录入控件 ===== */
+  input.ipt,select.ipt{border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;color:var(--ink);background:#fff;font-family:inherit;}
+  input.ipt:focus,select.ipt:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 2px rgba(30,58,95,.1);}
+  input.num{width:120px;}
+  select.sel{width:118px;}
+  .field-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .lbl{font-size:12px;color:var(--sub);}
+
+  /* ===== 方案A：特性卡片流 ===== */
+  .cards{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
+  .char-card{border:1px solid var(--line);border-radius:9px;overflow:hidden;}
+  .char-card .ch-head{display:flex;align-items:center;gap:10px;padding:11px 15px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .char-card .ch-head .name{font-size:13.5px;font-weight:600;}
+  .char-card .ch-head .spec{margin-left:auto;}
+  .char-card .ch-body{padding:12px 15px;}
+  .char-card .ch-meta{font-size:12px;color:var(--muted);margin-bottom:9px;}
+  .samples{width:100%;border-collapse:collapse;}
+  .samples td{padding:5px 0;border-bottom:1px solid var(--line-2);font-size:12.5px;}
+  .samples td:last-child{border-bottom:1px solid var(--line-2);}
+  .samples tr:last-child td{border-bottom:none;}
+  .samples .sno{width:64px;color:var(--sub);}
+  .pt-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .pt-tab{border:1px solid var(--line);background:#fff;border-radius:5px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--sub);}
+  .pt-tab.on{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .pt-panel{display:none;}
+  .pt-panel.on{display:block;}
+  .pt-grid{width:100%;border-collapse:collapse;}
+  .pt-grid th,.pt-grid td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-2);font-size:12.5px;}
+  .pt-grid th{color:var(--sub);font-weight:600;background:#fafbfc;}
+  .pt-grid tr:last-child td{border-bottom:none;}
+
+  /* ===== 方案B：左侧层级树 + 右侧录入 ===== */
+  .split{display:grid;grid-template-columns:280px 1fr;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;min-height:420px;}
+  .tree{border-right:1px solid var(--line);background:#fafbfc;padding:12px 10px;}
+  .tree-cap{font-size:11px;color:var(--muted);letter-spacing:.5px;padding:0 6px 8px;}
+  .node{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:6px;font-size:12.5px;color:var(--sub);}
+  .node.root{color:var(--ink);font-weight:600;}
+  .node.op{margin-left:10px;color:var(--ink);font-weight:600;cursor:pointer;}
+  .node.op:hover{background:#f1f5f9;}
+  .node.op .caret{color:var(--muted);width:10px;}
+  .node.op .cnt{margin-left:auto;font-size:11px;color:var(--muted);font-weight:400;}
+  .node.char{margin-left:34px;position:relative;cursor:pointer;}
+  .node.char::before{content:"";position:absolute;left:-12px;top:0;bottom:0;border-left:1px solid var(--line);}
+  .node.char::after{content:"";position:absolute;left:-12px;top:50%;width:11px;border-top:1px solid var(--line);}
+  .node.char.on{background:#eef2f7;color:var(--navy);font-weight:600;}
+  .node.char .dot{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--muted);margin-left:auto;flex-shrink:0;}
+  .node.char .dot.done{background:var(--ok);border-color:var(--ok);}
+  .tree-foot{font-size:11.5px;color:var(--muted);padding:12px 8px 2px;border-top:1px solid var(--line);margin-top:10px;line-height:1.6;}
+  .detail{padding:18px 20px;}
+  .detail-ctx{font-size:12px;color:var(--sub);margin-bottom:9px;display:flex;align-items:center;gap:5px;}
+  .detail-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px;}
+  .detail-head .name{font-size:15px;font-weight:600;}
+  .detail-meta{font-size:12px;color:var(--sub);margin-bottom:16px;}
+  .detail-form{border:1px solid var(--line);border-radius:8px;padding:16px;}
+  .detail-nav{display:flex;justify-content:space-between;margin-top:14px;}
+
+  /* ===== 方案C：工序头 + 分组表格 ===== */
+  .op-strip{display:flex;align-items:center;gap:16px;background:var(--navy);color:#fff;border-radius:9px;padding:14px 18px;flex-wrap:wrap;}
+  .op-strip .opn{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:rgba(255,255,255,.16);padding:2px 9px;border-radius:4px;}
+  .op-strip .t{font-size:14px;font-weight:600;}
+  .op-strip .meta{font-size:12px;opacity:.85;margin-left:auto;}
+  .group-table{width:100%;border-collapse:collapse;margin-top:6px;}
+  .group-table .grp td{background:var(--bg);font-size:12.5px;font-weight:600;color:var(--ink);padding:9px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .group-table .grp .mode{margin-left:8px;}
+  .group-table .grp .spec{font-weight:400;margin-left:auto;}
+  .group-table td{padding:8px 12px;border-bottom:1px solid var(--line-2);font-size:12.5px;}
+  .group-table .col-c{width:120px;color:var(--sub);}
+  .group-table .col-v{width:150px;}
+  .group-table .col-r{width:60px;}
+  .group-table tr.leaf td:first-child{padding-left:26px;color:var(--sub);}
+
+  /* ===== 方案D：左清单 + 右录入双栏 ===== */
+  .duo{display:grid;grid-template-columns:300px 1fr;gap:16px;}
+  .list-panel{border:1px solid var(--line);border-radius:9px;overflow:hidden;}
+  .list-panel .lp-head{padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line);font-size:12px;color:var(--sub);display:flex;justify-content:space-between;}
+  .lp-group{font-size:11.5px;color:var(--navy);font-weight:600;background:#f3f6fa;padding:7px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;}
+  .lp-group .onum{font-family:ui-monospace,Consolas,monospace;}
+  .li{display:flex;align-items:center;gap:9px;padding:10px 14px;border-bottom:1px solid var(--line-2);cursor:pointer;}
+  .li:last-child{border-bottom:none;}
+  .li.on{background:#eef2f7;box-shadow:inset 3px 0 0 var(--navy);}
+  .li .idx{width:20px;height:20px;border-radius:50%;background:#f3f4f6;color:var(--sub);font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .li.on .idx{background:var(--navy);color:#fff;}
+  .li .info{min-width:0;flex:1;}
+  .li .info .n{font-size:12.5px;font-weight:600;color:var(--ink);}
+  .li .info .c{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;}
+  .entry-panel{border:1px solid var(--line);border-radius:9px;padding:18px 20px;}
+  .entry-panel .ep-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .entry-panel .ep-title .name{font-size:15px;font-weight:600;}
+  .entry-panel .ep-spec{font-size:12.5px;color:var(--sub);margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line-2);}
+  .prog{display:flex;gap:5px;margin-left:auto;}
+  .prog i{width:18px;height:4px;border-radius:2px;background:var(--line);display:block;}
+  .prog i.done{background:var(--navy);}
+  .remark{margin-top:18px;display:flex;align-items:center;gap:10px;}
+  .remark label{font-size:12.5px;color:var(--sub);flex-shrink:0;}
+  .remark input{flex:1;}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="stage-h">
+    <h1>检验结果录入弹窗 · 四种信息架构</h1>
+    <span class="tag">同一批数据 · 同套配色/字阶/图标 · 仅结构不同</span>
+  </div>
+  <p class="stage-sub" id="stageSub"></p>
+
+  <div class="switch" id="switch"></div>
+  <div class="note" id="note"></div>
+  <div id="mount"></div>
+</div>
+
+<script>
+/* ============ 统一线性图标 ============ */
+const P = {
+  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/>',
+  layers:'<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  chevron:'<polyline points="9 18 15 12 9 6"/>',
+  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+};
+function ico(n,s){s=s||15;return '<svg class="qm-ico" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+P[n]+'</svg>';}
+
+/* ============ 演示数据：检验批 → 3 个工序 → 各自特性 ============ */
+const CTX = { batchNo:'100000012301', material:'MAT-1005 左氧氟沙星原料药', plan:'IP-1000-001' };
+const POINTS = ['上左','上右','下左','下右'];
+const OPS = [
+  {
+    opNum:'0010', opName:'理化与外观检验', wc:'理化实验室',
+    chars:[
+      {code:'10000-MIC-001',name:'pH值',method:'pH值测定法',spec:'5.0 ~ 7.0 pH',mode:'summary',type:'quant',lo:5.0,hi:7.0,unit:'pH'},
+      {code:'10000-MIC-002',name:'重金属',method:'原子吸收法',spec:'-5.0 ~ 5.0 %',mode:'single',type:'quant',lo:-5,hi:5,unit:'%',n:5},
+      {code:'10000-MIC-003',name:'外观',method:'目视检查',spec:'合格 / 不合格',mode:'point',type:'qual'},
+      {code:'10000-MIC-004',name:'颜色',method:'比色法',spec:'合格 / 不合格',mode:'point',type:'qual'}
+    ]
+  },
+  {
+    opNum:'0020', opName:'含量与有关物质', wc:'仪器分析室',
+    chars:[
+      {code:'10000-MIC-005',name:'含量（主成分）',method:'高效液相色谱法',spec:'90.0 ~ 110.0 %',mode:'summary',type:'quant',lo:90,hi:110,unit:'%'},
+      {code:'10000-MIC-006',name:'有关物质',method:'HPLC 面积归一法',spec:'≤ 2.0 %',mode:'single',type:'quant',lo:0,hi:2,unit:'%',n:3}
+    ]
+  },
+  {
+    opNum:'0030', opName:'微生物限度', wc:'微生物实验室',
+    chars:[
+      {code:'10000-MIC-007',name:'需氧菌总数',method:'平皿计数法',spec:'≤ 100 cfu/g',mode:'summary',type:'quant',lo:0,hi:100,unit:'cfu/g'},
+      {code:'10000-MIC-008',name:'霉菌和酵母菌总数',method:'平皿计数法',spec:'≤ 50 cfu/g',mode:'single',type:'quant',lo:0,hi:50,unit:'cfu/g',n:2},
+      {code:'10000-MIC-009',name:'控制菌',method:'薄膜过滤法',spec:'不得检出',mode:'summary',type:'qual'}
+    ]
+  }
+];
+const MODE_LABEL = {summary:'汇总记录',single:'单值记录',point:'检验点/按件成套'};
+const modeBadge = m => '<span class="mode">'+MODE_LABEL[m]+'</span>';
+const totalChars = OPS.reduce((n,o)=>n+o.chars.length,0);
+let curOp = 0; // 当前选中工序（四方案共享）
+
+/* ============ 录入控件片段（chars = 当前工序的特性集） ============ */
+let UID = 0;
+function quantInput(c,ph){
+  const id='v'+(++UID);
+  return '<input class="ipt num" type="number" step="any" placeholder="'+(ph||'实测值')+'" data-lo="'+(c.lo!=null?c.lo:'')+'" data-hi="'+(c.hi!=null?c.hi:'')+'" oninput="preview(this)">'+
+    '<span class="unit">'+(c.unit||'')+'</span><span class="vd" data-for="'+id+'">—</span>';
+}
+function qualInput(){
+  return '<select class="ipt sel"><option value="">请选择</option><option>合格</option><option>不合格</option></select>'+
+    '<label class="lbl" style="display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" style="margin:0;">推翻判定</label><span class="vd">—</span>';
+}
+function preview(el){
+  const vd=el.parentElement.querySelector('.vd'); if(!vd)return;
+  const v=el.value; if(v===''){vd.textContent='—';vd.className='vd';return;}
+  const n=parseFloat(v),lo=el.dataset.lo,hi=el.dataset.hi;
+  let ok=true; if(lo!==''&&n<parseFloat(lo))ok=false; if(hi!==''&&n>parseFloat(hi))ok=false;
+  vd.textContent=ok?'合格':'不合格'; vd.className='vd '+(ok?'ok':'bad');
+}
+function charBody(c, chars){
+  if(c.mode==='summary'){
+    return '<div class="field-row">'+(c.type==='quant'?quantInput(c):qualInput())+'</div>';
+  }
+  if(c.mode==='single'){
+    let rows='';
+    for(let k=0;k<c.n;k++){
+      rows+='<tr><td class="sno">样本 '+(k+1)+'</td><td>'+(c.type==='quant'?quantInput(c,'输入值'):qualInput())+'</td></tr>';
+    }
+    return '<table class="samples">'+rows+'</table>';
+  }
+  // point：检验点 tab + 该点下的整套特性（同一工序内的 point 特性）
+  const qcs=chars.filter(x=>x.mode==='point');
+  let tabs='',panels='';
+  POINTS.forEach((p,pi)=>{
+    let rows=qcs.map(q=>'<tr><td><span class="code">'+q.code+'</span></td><td>'+q.name+'</td><td><span class="spec">'+q.spec+'</span></td><td>'+qualInput()+'</td></tr>').join('');
+    tabs+='<button class="pt-tab'+(pi===0?' on':'')+'" onclick="pt(this)">'+p+'</button>';
+    panels+='<div class="pt-panel'+(pi===0?' on':'')+'"><table class="pt-grid"><thead><tr><th>MIC编码</th><th>特性</th><th>规格</th><th>实测 / 判定</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  });
+  return '<div class="pt-tabs">'+tabs+'</div>'+panels;
+}
+function pt(btn){
+  const wrap=btn.parentElement,box=wrap.parentElement;
+  wrap.querySelectorAll('.pt-tab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  const tabs=[...wrap.querySelectorAll('.pt-tab')],i=tabs.indexOf(btn);
+  box.querySelectorAll('.pt-panel').forEach((p,j)=>p.classList.toggle('on',i===j));
+}
+
+/* ============ 弹窗公共外壳 ============ */
+function shell(body){
+  return '<div class="modal">'+
+    '<div class="modal-head"><h2>录入检验结果</h2><span class="no">— '+CTX.batchNo+'</span><span class="x">'+ico('x',15)+'</span></div>'+
+    '<div class="modal-body">'+body+'</div>'+
+    '<div class="modal-foot">'+
+      '<div class="remark"><label>备注</label><input class="ipt" style="width:280px;" placeholder="可选填写备注"></div>'+
+      '<button class="btn" style="margin-left:auto;">取消</button>'+
+      '<button class="btn btn-primary">提交结果</button>'+
+    '</div>'+
+  '</div>';
+}
+function crumb(tail, op){
+  op=op||OPS[curOp];
+  return '<div class="crumb">'+
+    '<span class="seg">检验批 '+CTX.batchNo+'</span><span class="arr">›</span>'+
+    '<span class="seg">工序 '+op.opNum+' '+op.opName+'</span><span class="arr">›</span>'+
+    '<span class="seg cur">'+tail+'</span>'+
+  '</div>';
+}
+function ctxbar(op){
+  op=op||OPS[curOp];
+  return '<div class="ctxbar"><span>物料 <b>'+CTX.material+'</b></span><span>检验计划 <b>'+CTX.plan+'</b></span><span>工作中心 <b>'+op.wc+'</b></span></div>';
+}
+function opTabs(){
+  return '<div class="op-tabs">'+OPS.map((o,i)=>'<button class="op-tab'+(i===curOp?' on':'')+'" onclick="pickOp('+i+')"><span class="onum">'+o.opNum+'</span>'+o.opName+' · '+o.chars.length+'项</button>').join('')+'</div>';
+}
+function pickOp(i){curOp=i;bSel=0;dSel=0;render();}
+
+/* ============ 方案 A：面包屑 + 特性卡片流 ============ */
+function schemeA(){
+  const op=OPS[curOp];
+  let cards='';
+  const pointChars=op.chars.filter(c=>c.mode==='point');
+  let pointDone=false;
+  op.chars.forEach(c=>{
+    if(c.mode==='point'){
+      if(pointDone) return;
+      pointDone=true;
+      const names=pointChars.map(x=>x.name).join(' / ');
+      const codes=pointChars.map(x=>x.code).join('  ');
+      const head='<div class="ch-head"><span class="code">'+codes+'</span><span class="name">'+names+'</span>'+modeBadge('point')+'</div>';
+      cards+='<div class="char-card">'+head+'<div class="ch-body">'+charBody(c,op.chars)+'</div></div>';
+      return;
+    }
+    const head='<div class="ch-head"><span class="code">'+c.code+'</span><span class="name">'+c.name+'</span>'+modeBadge(c.mode)+
+      '<span class="spec">'+c.spec+'</span></div>';
+    cards+='<div class="char-card">'+head+'<div class="ch-body"><div class="ch-meta">检验方法：'+c.method+'</div>'+charBody(c,op.chars)+'</div></div>';
+  });
+  return shell(crumb('特性录入（'+op.chars.length+'）',op)+opTabs()+ctxbar(op)+'<div class="cards">'+cards+'</div>');
+}
+
+/* ============ 方案 B：左侧层级树 + 右侧录入 ============ */
+let bSel=0;
+function treeHtml(){
+  let html='<div class="tree"><div class="tree-cap">层级导航</div>';
+  html+='<div class="node root">检验批 '+CTX.batchNo+'</div>';
+  OPS.forEach((o,oi)=>{
+    const open=(oi===curOp);
+    html+='<div class="node op" onclick="bOp('+oi+')"><span class="caret">'+(open?'▾':'▸')+'</span>'+o.opNum+' '+o.opName+'<span class="cnt">'+o.chars.length+'项</span></div>';
+    if(open){
+      o.chars.forEach((c,ci)=>{
+        const on=(ci===bSel);
+        html+='<div class="node char'+(on?' on':'')+'" onclick="bPick('+ci+')">'+c.name+'<span class="dot'+(ci===0?' done':'')+'"></span></div>';
+      });
+    }
+  });
+  html+='<div class="tree-foot">'+OPS.length+' 个工序 · '+totalChars+' 项特性<br>点工序展开特性，点特性在右侧录入</div></div>';
+  return html;
+}
+function bDetail(){
+  const op=OPS[curOp], c=op.chars[bSel];
+  return '<div class="detail"><div class="detail-ctx">工序 '+op.opNum+' '+op.opName+' · '+op.wc+'</div>'+
+    '<div class="detail-head"><span class="code">'+c.code+'</span><span class="name">'+c.name+'</span>'+modeBadge(c.mode)+'</div>'+
+    '<div class="detail-meta">检验方法：'+c.method+' · 规格：'+c.spec+'</div>'+
+    '<div class="detail-form">'+charBody(c,op.chars)+'</div>'+
+    '<div class="detail-nav"><button class="btn btn-sm" '+(bSel===0?'disabled':'onclick="bPick('+(bSel-1)+')"')+'>← 上一特性</button>'+
+    '<button class="btn btn-sm btn-primary" '+(bSel===op.chars.length-1?'disabled':'onclick="bPick('+(bSel+1)+')"')+'>下一特性 →</button></div></div>';
+}
+function bOp(oi){curOp=oi;bSel=0;render();}
+function bPick(i){bSel=i;render();}
+function schemeB(){return shell(crumb('特性录入',OPS[curOp])+'<div class="split" style="margin-top:16px;">'+treeHtml()+bDetail()+'</div>');}
+
+/* ============ 方案 C：工序头 + 分组表格 ============ */
+function schemeC(){
+  const op=OPS[curOp];
+  let groups='';
+  window.__cPointDone=false;
+  op.chars.forEach(c=>{
+    if(c.mode==='summary'){
+      groups+='<tr class="grp"><td>'+c.name+'<span class="mode">'+MODE_LABEL[c.mode]+'</span></td><td colspan="3"><span class="spec">'+c.spec+'</span></td></tr>'+
+        '<tr class="leaf"><td>'+c.code+'</td><td class="col-c">检验方法 '+c.method+'</td><td class="col-v">'+charBody(c,op.chars)+'</td><td></td></tr>';
+    }else if(c.mode==='single'){
+      groups+='<tr class="grp"><td>'+c.name+'<span class="mode">单值记录 · n='+c.n+'</span></td><td colspan="3"><span class="spec">'+c.spec+'</span></td></tr>';
+      for(let k=0;k<c.n;k++){
+        const one=c.type==='quant'?quantInput(c,'输入值'):qualInput();
+        groups+='<tr class="leaf"><td>'+c.code+'</td><td class="col-c">样本 '+(k+1)+'</td><td class="col-v">'+one+'</td><td></td></tr>';
+      }
+    }else if(!window.__cPointDone){
+      window.__cPointDone=true;
+      const pcs=op.chars.filter(x=>x.mode==='point');
+      const names=pcs.map(x=>x.name).join(' / ');
+      groups+='<tr class="grp"><td>'+names+'<span class="mode">检验点/按件成套</span></td><td colspan="3"><span class="spec">'+POINTS.length+' 个检验点 × '+pcs.length+' 特性</span></td></tr>';
+      const one=pcs[0].type==='quant'?quantInput(pcs[0]):qualInput();
+      POINTS.forEach(p=>{
+        groups+='<tr class="leaf"><td>'+pcs[0].code+'</td><td class="col-c">检验点 '+p+'</td><td class="col-v">'+one+'</td><td></td></tr>';
+      });
+    }
+  });
+  return shell(crumb('特性录入',op)+opTabs()+
+    '<div class="op-strip"><span class="opn">'+op.opNum+'</span><span class="t">'+op.opName+'</span><span class="meta">'+op.wc+' · 物料 '+CTX.material+' · 计划 '+CTX.plan+'</span></div>'+
+    '<table class="group-table">'+groups+'</table>');
+}
+
+/* ============ 方案 D：左清单 + 右录入双栏（按工序分组） ============ */
+let dSel=0;
+function listHtml(){
+  let li='';
+  OPS.forEach((o,oi)=>{
+    li+='<div class="lp-group"><span class="onum">'+o.opNum+'</span>'+o.opName+'</div>';
+    o.chars.forEach((c,ci)=>{
+      const on=(oi===curOp&&ci===dSel);
+      li+='<div class="li'+(on?' on':'')+'" onclick="dPick('+oi+','+ci+')"><span class="idx">'+(ci+1)+'</span>'+
+        '<span class="info"><div class="n">'+c.name+'</div><div class="c">'+c.code+'</div></span><span class="mode">'+MODE_LABEL[c.mode].replace('记录','').replace('检验点/按件成套','按件')+'</span></div>';
+    });
+  });
+  return '<div class="list-panel"><div class="lp-head"><span>检验批 '+CTX.batchNo+'</span><span>'+OPS.length+' 工序 / '+totalChars+' 项</span></div>'+li+'</div>';
+}
+function dDetail(){
+  const op=OPS[curOp], c=op.chars[dSel];
+  let prog=''; for(let i=0;i<op.chars.length;i++)prog+='<i class="'+(i<=dSel?'done':'')+'"></i>';
+  return '<div class="entry-panel"><div class="ep-title"><span class="code">'+c.code+'</span><span class="name">'+c.name+'</span>'+modeBadge(c.mode)+'<span class="prog">'+prog+'</span></div>'+
+    '<div class="ep-spec">工序 '+op.opNum+' '+op.opName+' · 检验方法：'+c.method+' · 规格：<span class="spec">'+c.spec+'</span></div>'+
+    charBody(c,op.chars)+
+    '<div class="detail-nav"><button class="btn btn-sm" '+(dSel===0?'disabled':'onclick="dPick('+curOp+','+(dSel-1)+')"')+'>← 上一项</button>'+
+    '<button class="btn btn-sm btn-primary" '+(dSel===op.chars.length-1?'disabled':'onclick="dPick('+curOp+','+(dSel+1)+')"')+'>下一项 →</button></div></div>';
+}
+function dPick(oi,ci){curOp=oi;dSel=ci;render();}
+function schemeD(){return shell(crumb('特性录入',OPS[curOp])+'<div class="duo" style="margin-top:16px;">'+listHtml()+dDetail()+'</div>');}
+
+/* ============ 方案切换 ============ */
+const SCHEMES=[
+  {k:'A · 面包屑 + 特性卡片流',d:'检验批›工序›特性 三重面包屑；特性按计划排成卡片，记录方式仅作小徽章',fn:schemeA,note:'层级靠<b>面包屑 + 工序切换 + 特性卡顺序</b>表达；三种录入形态是卡片的属性，不再是顶层分区。<b>改动最小</b>，最贴近现有实现。'},
+  {k:'B · 左侧层级树 + 右侧录入',d:'左侧树：检验批 → 多工序 → 特性；点工序展开，点特性录入',fn:schemeB,note:'层级用<b>树形导航</b>直接画出三层（检验批 → 3 个工序 → 各工序特性），最直观；一次聚焦一个特性，适合工序多、特性多的场景。'},
+  {k:'C · 工序头 + 分组表格',d:'工序切换 + 深蓝工序信息条 + 一张分组大表',fn:schemeC,note:'层级靠<b>工序切换 + 工序横条 + 特性分组行</b>表达，单屏信息量最大、最接近纸质记录；结构紧凑但视觉密度高。'},
+  {k:'D · 左清单 + 右录入双栏',d:'左侧按工序分组清单（含进度标记），右侧大录入区',fn:schemeD,note:'层级靠<b>清单按工序分组 + 序号</b>表达，带录入进度；清单与录入分离，聚焦且能看到全局完成情况。'}
+];
+let cur=0;
+function render(){
+  document.getElementById('note').innerHTML='方案 '+SCHEMES[cur].k.charAt(0)+' 说明：'+SCHEMES[cur].note;
+  document.getElementById('mount').innerHTML=SCHEMES[cur].fn();
+}
+(function init(){
+  document.getElementById('stageSub').innerHTML='检验批 <b>'+CTX.batchNo+'</b> · <b>'+OPS.length+' 个检验工序</b>（'+OPS.map(o=>o.opNum+' '+o.opName).join(' / ')+'） · 共 '+totalChars+' 项特性，含汇总 / 单值 / 检验点三种录入形态。四方案都要显式表达「检验批 → 工序 → 特性」的层级。';
+  const sw=document.getElementById('switch');
+  SCHEMES.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.innerHTML='<span class="k">'+s.k+'</span><span class="d">'+s.d+'</span>';
+    b.onclick=()=>{cur=i;[...sw.children].forEach((x,j)=>x.classList.toggle('on',j===i));render();};
+    if(i===0)b.classList.add('on');
+    sw.appendChild(b);
+  });
+  UID=0;
+  render();
+})();
+</script>
+</body>
+</html>

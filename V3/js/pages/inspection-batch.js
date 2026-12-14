@@ -1,13 +1,13 @@
 // ===== 检验批管理页面 =====
 // PRD v2.0 - 质量管理 → 质量检验 → 检验批管理
 // v2.2 - 2026-07-07: 移除跨工厂检验协同功能（协同按钮/弹窗/生成确认）
-// ✨ v3.0 - 2026-10-20: 重构检验批生成模式
-// ✨ v3.1 - 2026-11-16: 检验批创建方向反转——全部由 MES 发起
+// v3.0 - 2026-10-20: 重构检验批生成模式
+// v3.1 - 2026-11-16: 检验批创建方向反转——全部由 MES 发起
 //    · 所有检验批（01/02/03/04/05/06/08/89）均由 MES 发起创建：
 //      MES 调用 SAP「申请检验批」接口 → SAP 校验数据并返回检验批号 → MES 落库
 //    · 与 SAP 之间只有这一个创建接口，不存在定时抓取/同步任务（页签已删除）
 //    · 检验结果实时回传 SAP；取样 331/311 过账不变
-// ✨ v3.2 - 2026-12-04:
+// v3.2 - 2026-12-04:
 //    · 终态批（已关闭/已取消）禁止取样，行按钮改为「复测」→ 引导新建 89 手工批（SAP 决策后结果不可改）
 //    · 311 过账成功自动生成留样记录（QmStore，留样最小闭环）
 //    · 使用决策仅作记录，不与库存挂钩（不触发库存过账、不回写 SAP）；清理文件头重复的 statusFlow 定义
@@ -27,10 +27,26 @@ const IB_INSPECT_TYPE_MAP = {
 
 // 结果记录方式：与 SAP 回写粒度一一对应
 const IB_RESULT_MODES = {
-  summary: { label:'汇总记录', badge:'badge-blue',   desc:'整批一个结果，回写 1 条特性结果' },
-  single:  { label:'单值记录', badge:'badge-green',  desc:'按样本量逐行记录，回写 N 条单值' },
-  point:   { label:'检验点/按件成套', badge:'badge-purple', desc:'每个点记录整套特性，回写点 + 特性结果' }
+  summary: { label:'汇总记录', badge:'badge-blue' },
+  single:  { label:'单值记录', badge:'badge-green' },
+  point:   { label:'检验点', badge:'badge-purple' }
 };
+
+// 检验点维度字段输入控件（按检验标识的 fields 定义生成）
+function ibMarkFieldInput(field, pid, key, val, batchId, opNum) {
+  const id = `ibMk_${pid}_${key}`;
+  const star = field.required ? '<span style="color:#dc2626;">*</span>' : '';
+  const evt = `InspectionBatch.onMarkDim('${batchId}','${opNum}','${pid}','${key}',this)`;
+  let ctrl;
+  if (field.type === 'select') {
+    const opts = (field.options||[]).map(o => `<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('');
+    ctrl = `<select id="${id}" class="ib-mk-input" style="width:150px;" onchange="${evt}"><option value="">请选择</option>${opts}</select>`;
+  } else {
+    const t = (field.type === 'date' || field.type === 'time') ? field.type : 'text';
+    ctrl = `<input id="${id}" class="ib-mk-input" type="${t}" value="${val||''}" placeholder="${field.ph||''}" style="width:170px;" onchange="${evt}" oninput="${evt}">`;
+  }
+  return `<div class="ib-mk-field"><label>${star}${field.label}</label>${ctrl}</div>`;
+}
 
 const InspectionBatch = {
   _version: '3.4-20261205',
@@ -100,7 +116,7 @@ const InspectionBatch = {
         <td>${esc(m.sourceDocType)}</td>
         <td>${esc(m.bindObject)}</td>
         <td>${esc(m.purpose)}</td>
-        <td style="font-size:11px;color:var(--text-secondary);">${esc(m.note)}</td>
+        <td style="font-size:12px;color:var(--text-secondary);">${esc(m.note)}</td>
       </tr>`;
     }).join('');
     showModal('MES ↔ SAP 检验类型对照表', `
@@ -137,7 +153,7 @@ const InspectionBatch = {
     { id:'B008', batchNo:'100000012308', inspectType:'03', sourceDocType:'PROD_ORDER', sourceDocNo:'6000000231', materialCode:'MAT-10001', materialName:'阿莫西林原料药', sapBatch:'SAP-BT-20260601', supplierBatch:'AM2026H14', quantity:'500.000', unit:'KG', plant:'2001', plantName:'陕西步长制药工厂', planNo:'2001-IP-00001', purposeCode:'QC-02', purposeName:'过程检验', status:'DONE', statusName:'检验完成', createTime:'2026-06-15 08:00:00', createBy:'刘工', updateTime:'2026-06-17 14:00:00',
       decision:'pending', decisionBy:'', decisionTime:'', inspectionVerdict:'passed', inspectionRemark:'所有项目均合格',
       crossPlantOps: [
-        { opNum:'0010', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'按常规取样方案', status:'done', sampledBy:'王工', sampleTime:'2026-06-16 09:30', sampleQty:'5.000', consumeQty:4.500, retainQty:0.500, doc331:'4900100000115', doc311:'4900101000115', samplingPlanName:'SP-001 常规取样方案' },
+        { opNum:'0010', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'手工取样录入', status:'done', sampledBy:'王工', sampleTime:'2026-06-16 09:30', sampleQty:'5.000', consumeQty:4.500, retainQty:0.500, doc331:'4900100000115', doc311:'4900101000115' },
         { opNum:'0020', opType:'inspection', opTypeName:'理化检验', workCenterName:'理化实验室', description:'理化项目检验', status:'done', doneBy:'孙工', doneTime:'2026-06-16 16:00',
           results: [
             { micCode:'2001-MIC-001', micName:'pH值', micType:'quantitative', methodName:'pH值测定法', unit:'pH', lowerSpec:'5.0', upperSpec:'7.0', value:'6.58', verdict:'合格' },
@@ -162,8 +178,8 @@ const InspectionBatch = {
     },
     { id:'B009', batchNo:'100000012309', inspectType:'89', sourceDocType:'NONE', sourceDocNo:'', materialCode:'MAT-10002', materialName:'淀粉辅料', sapBatch:'SAP-BT-20260602', supplierBatch:'DF2606I14', quantity:'1000.000', unit:'KG', plant:'2002', plantName:'山东丹红制药工厂', planNo:'2002-IP-00001', purposeCode:'QC-01', purposeName:'来料检验', status:'INSP', statusName:'检验中', createTime:'2026-06-14 09:00:00', createBy:'陈工', updateTime:'2026-06-17 11:00:00',
       crossPlantOps: [
-        { opNum:'0010', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'按取样方案执行', status:'done', sampledBy:'周工', sampleTime:'2026-06-15 14:00', sampleQty:'3.000', consumeQty:2.500, retainQty:0.500, doc331:'4900100000118', doc311:'4900101000118', samplingPlanName:'SP-002 辅料取样方案' },
-        { opNum:'S02', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'复测补取', status:'done', sampledBy:'周工', sampleTime:'2026-06-16 10:20', sampleQty:'1.500', consumeQty:1.200, retainQty:0.300, doc331:'4900100000120', doc311:'4900101000120', samplingPlanName:'—' },
+        { opNum:'0010', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'手工取样录入', status:'done', sampledBy:'周工', sampleTime:'2026-06-15 14:00', sampleQty:'3.000', consumeQty:2.500, retainQty:0.500, doc331:'4900100000118', doc311:'4900101000118' },
+        { opNum:'S02', opType:'sampling', opTypeName:'取样', workCenterName:'取样组', description:'复测补取', status:'done', sampledBy:'周工', sampleTime:'2026-06-16 10:20', sampleQty:'1.500', consumeQty:1.200, retainQty:0.300, doc331:'4900100000120', doc311:'4900101000120' },
         { opNum:'0020', opType:'inspection', opTypeName:'理化检验', workCenterName:'理化实验室', description:'理化项目检验', status:'done', doneBy:'吴工', doneTime:'2026-06-16 11:00',
           results: [
             { micCode:'2002-MIC-001', micName:'pH值', micType:'quantitative', methodName:'pH值测定法', unit:'pH', lowerSpec:'4.5', upperSpec:'7.0', value:'5.82', verdict:'合格' },
@@ -306,7 +322,7 @@ const InspectionBatch = {
         <div style="background:linear-gradient(135deg,var(--primary),var(--primary-light));color:white;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
           <div>
             <div style="font-size:18px;font-weight:700;">检验批管理</div>
-            <div style="font-size:13px;opacity:0.8;">质量管理 → 质量检验 → 检验批管理</div>
+            <div style="font-size:13px;opacity:0.8;">一批物料的质量检验档案：在这里取样、录入检验结果、做出放行或拒收决定，并跟踪状态直到结案</div>
           </div>
           <div style="display:flex;gap:10px;">
             <button class="btn btn-sm" style="background:#fff;color:var(--primary);border:1px solid #fff;font-weight:600;"
@@ -316,6 +332,14 @@ const InspectionBatch = {
 
         <!-- 筛选栏 -->
         <div id="ibFilterBar" style="flex-shrink:0;"></div>
+
+        <style>
+          /* 列表字体统一：表头与数据行同色同字号，去掉蓝色/灰色/等宽的混用 */
+          #ibTableWrapper .data-table th,
+          #ibTableWrapper .data-table td { color:#000; }
+          #ibTableWrapper .data-table td { font-size:13px; }
+          #ibTableWrapper .data-table td a { color:#000; }
+        </style>
 
         <!-- 表格区域 -->
         <div class="table-wrapper" style="flex:1;overflow:auto;" id="ibTableWrapper"></div>
@@ -368,7 +392,7 @@ const InspectionBatch = {
       '创建检验批（类型 89）',
       `<div style="padding:4px 0;">
         <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#1e293b;">
-          <div style="font-weight:600;margin-bottom:4px;">📌 创建说明</div>
+          <div class="qm-ico-btn" style="font-weight:600;margin-bottom:4px;">${icon('info', 15)}创建说明</div>
           <div style="color:var(--text-secondary);line-height:1.6;">
             检验批由 MES 发起创建。提交后 MES 将<strong>调用 SAP「申请检验批」接口</strong>，
             SAP 校验数据无误后返回检验批号，MES 落库（唯一接口，无定时同步）；
@@ -536,8 +560,7 @@ const InspectionBatch = {
           <option value="CANC">已取消</option>
         </select></div>
         <button class="btn btn-sm" onclick="InspectionBatch.openInspectTypeMap()" title="MES ↔ SAP Inspection Type ↔ Lot Origin 对照表">类型码表</button>
-        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle",
-          extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('inspection-batch')" }] })}
+        ${FilterActions.render({ pageId: 'inspection-batch', scope: "InspectionBatch", onExport: "exportData", onMore: "toggleMore", moreBtnId: "ibMoreToggle" })}
         <!-- 更多条件：与上方条件同容器、同底色、无分隔线，独占一整行 -->
         <div id="ibMorePanel" style="display:none;width:100%;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;">
           <div class="filter-group"><label>SAP批次号</label><input type="text" id="ibSapBatch" placeholder="模糊查询"></div>
@@ -623,7 +646,7 @@ const InspectionBatch = {
     const el = document.getElementById('ibTableWrapper');
     if (!el) return;
 
-    el.innerHTML = `<table class="data-table" style="min-width:1700px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1700px;">
       <thead><tr>
         <th style="width:50px;">序号</th>
         <th style="width:160px;">检验批号</th>
@@ -647,22 +670,21 @@ const InspectionBatch = {
     const statusBadge = this.getStatusBadgeHtml(b.status);
     // 关联研究：稳定性批显示研究号 + 条件 + 月份，点击跳回研究详情
     const studyHtml = this._isStabilityBatch(b)
-      ? `<a href="javascript:void(0)" style="color:#2563eb;font-family:monospace;font-size:12px;"
-           onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}${b.studyMonth ? ' · ' + esc(b.studyMonth) + '月' : ''}</a>`
-      : '<span style="color:var(--text-muted);">—</span>';
+      ? `<a href="javascript:void(0)" onclick="InspectionBatch._gotoStudy('${esc(b.studyId||'')}','${esc(b.studyNo||'')}')">${esc(b.studyNo||'—')}${b.studyMonth ? ' · ' + esc(b.studyMonth) + '月' : ''}</a>`
+      : '—';
     return `<tr>
       <td>${idx}</td>
-      <td style="color:#2563eb;font-weight:600;font-family:monospace;font-size:12px;">${esc(b.batchNo)}</td>
+      <td style="font-weight:600;">${esc(b.batchNo)}</td>
       <td>${esc(b.inspectTypeName || '')}${this._isStabilityBatch(b) ? ' <span class="badge badge-purple badge-sm">稳定性</span>' : ''}</td>
-      <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);">${esc(b.sourceDocNo||'—')}</td>
+      <td>${esc(b.sourceDocNo||'—')}</td>
       <td>${studyHtml}</td>
-      <td style="font-family:monospace;font-size:12px;">${esc(b.materialCode)}</td>
+      <td>${esc(b.materialCode)}</td>
       <td>${esc(b.materialName)}</td>
       <td>${b.quantity} ${esc(b.unit)}</td>
       <td>${statusBadge}</td>
       <td>${esc(b.plantName)}</td>
       <td>${esc(b.createBy)}</td>
-      <td style="font-size:12px;">${b.createTime||'—'}</td>
+      <td>${b.createTime||'—'}</td>
       <td><div class="table-actions">${this.getBatchActions(b)}</div></td>
     </tr>`;
   },
@@ -786,14 +808,13 @@ const InspectionBatch = {
               const isQuant = c.micType === 'quantitative';
               return `<div style="background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;font-size:13px;">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-                  <span style="font-family:monospace;font-size:11px;color:#2563eb;font-weight:600;">${esc(c.micCode)}</span>
+                  <span style="font-family:monospace;font-size:12px;color:#2563eb;font-weight:600;">${esc(c.micCode)}</span>
                   <span class="badge ${isQuant?'badge-blue':'badge-purple'} badge-sm" style="font-size:10px;">${isQuant?'定量':'定性'}</span>
                 </div>
                 <div style="font-weight:500;color:var(--text);margin-bottom:4px;">${esc(c.micName)}</div>
                 <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-secondary);">
                   <span>方法：${esc(c.methodName)||'—'}</span>
                   <span style="font-weight:500;color:var(--text);">规格：${specRange}</span>
-                  ${c.samplingPlanName ? `<span>取样：${esc(c.samplingPlanName)}</span>` : ''}
                 </div>
               </div>`;
             }).join('')}
@@ -803,7 +824,6 @@ const InspectionBatch = {
 
       const typeCls = isSampling ? 'badge-blue' : 'badge-green';
       const typeLabel = isSampling ? '取样' : '检验';
-      const icon = isSampling ? '🔬' : '🧪';
       const stepNum = i + 1;
 
       return `<div style="border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;background:#fff;${i > 0 ? 'margin-top:8px;' : ''}">
@@ -816,7 +836,6 @@ const InspectionBatch = {
               <span style="color:var(--text-muted);font-size:13px;">· ${esc(op.workCenterName)}</span>
               ${op.description ? `<span style="color:var(--text-secondary);font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">— ${esc(op.description)}</span>` : ''}
             </div>
-            ${isSampling ? `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">取样方案：${esc(op.samplingPlanName) || '—'}</div>` : ''}
           </div>
           ${hasChars ? `<button onclick="InspectionBatch._toggleOpChars('${uid}',this)" style="background:none;border:1px solid #d1d5db;border-radius:6px;padding:4px 10px;font-size:12px;color:var(--text-secondary);cursor:pointer;white-space:nowrap;flex-shrink:0;" onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='none'">
             <span class="_expandLabel">展开</span> ${op.chars.length} 项特性 ▾
@@ -837,7 +856,7 @@ const InspectionBatch = {
     return `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:16px 18px;">
       <!-- 计划基本信息（紧凑） -->
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
-        <span style="font-size:15px;font-weight:700;color:var(--text);">📋 ${esc(plan.code)}</span>
+        <span class="qm-ico-btn" style="font-size:15px;font-weight:700;color:var(--text);">${icon('fileText', 15)}${esc(plan.code)}</span>
         <span class="badge badge-green">已启用</span>
         <span style="color:#d1d5db;">|</span>
         <span style="font-size:13px;color:var(--text-secondary);"><strong>${esc(plan.materialCode)}</strong> ${esc(plan.materialName)}</span>
@@ -1050,7 +1069,7 @@ const InspectionBatch = {
     const recs = [];
     (b.crossPlantOps || []).filter(o => o.opType === 'sampling').forEach((o, i) => {
       recs.push({
-        id: 'samp_' + i, qty: o.sampleQty, by: o.sampledBy, time: o.sampleTime, plan: o.samplingPlanName,
+        id: 'samp_' + i, qty: o.sampleQty, by: o.sampledBy, time: o.sampleTime,
         consumeQty: o.consumeQty != null ? Number(o.consumeQty) : null,
         retainQty: o.retainQty != null ? Number(o.retainQty) : null,
         doc331: o.doc331 || '', doc311: o.doc311 || '',
@@ -1065,7 +1084,7 @@ const InspectionBatch = {
         consumeQty: b.sampleQty != null ? Math.max(0, Number(b.sampleQty) - Number(b.retainQty || 0)) : null,
         retainQty: b.sampleQty != null ? Number(b.retainQty || 0) : null,
         doc331: b.sapDoc331 || '', doc311: b.sapDoc311 || '',
-        by: b.createBy || '质检员', time: b.createTime, plan: '默认取样方案', status: 'valid'
+        by: b.createBy || '质检员', time: b.createTime, status: 'valid'
       });
     }
     return recs;
@@ -1078,13 +1097,14 @@ const InspectionBatch = {
       const isQuant = r.micType === 'quantitative';
       const spec = isQuant ? (r.lowerSpec + ' ~ ' + r.upperSpec + ' ' + (r.unit || '')) : (r.defaultCode || '—');
       const mode = r.recordMode === 'single' ? '单值' : r.recordMode === 'point' ? '检验点' : '汇总';
+      const modeText = r.markCode ? (r.markCode + ' ' + (r.markName||'') + ' / 检验点 / ' + mode) : mode;
       recs.push({ id: 'res_' + key, name: r.micName + (suffix ? ' · ' + suffix : ''), spec, value,
-        mode, verdict: r.verdict || '—', by: r.by || b.createBy || '质检员',
+        mode: modeText, verdict: r.verdict || '—', by: r.by || b.createBy || '质检员',
         time: r.time || b.updateTime, status: 'valid' });
     };
     (b.inspectionResults || []).forEach((r, i) => {
       if (Array.isArray(r.samples) && r.samples.length) {
-        r.samples.forEach((s, si) => push(r, '样本 ' + s.no, s.value, i + '_' + si));
+        r.samples.forEach((s, si) => push(r, (r.point ? r.point + ' · ' : '') + '样本 ' + s.no, s.value, i + '_' + si));
         return;
       }
       push(r, r.point || '', r.value, i);
@@ -1112,7 +1132,7 @@ const InspectionBatch = {
       const typeName = esc(op.opTypeName || (isSamp ? '取样' : '检验'));
       const chars = op.chars || [];
       const key = isSamp
-        ? `取样方案：${esc(op.samplingPlanName || '—')}`
+        ? `取样量：${esc(op.sampleQty || '—')} ${esc(b.unit || '')}`
         : `检测项：${chars.length}（定量 ${chars.filter(c => c.micType === 'quantitative').length} / 定性 ${chars.filter(c => c.micType === 'qualitative').length}）`;
       const grp = 'chgrp_' + i;
       let detail;
@@ -1364,18 +1384,12 @@ const InspectionBatch = {
             <label>过账日期<span class="req">*</span></label>
             <input type="date" id="ibPostDate" value="${new Date().toISOString().slice(0,10)}">
           </div>
-          <div class="form-group">
-            <label>样品件数（包/袋）<span class="req">*</span></label>
-            <input type="number" id="ibSampleCount" min="1" max="99" value="1" oninput="InspectionBatch._calcSplit()">
-            <span style="font-size:12px;color:#6b7280;">每袋生成一组 331/311 凭证与一个检验点（内部批号 + 样品序号）；常规量产批填 1</span>
-          </div>
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e5e7eb;border-left:3px solid #1E3A5F;border-radius:6px;padding:12px 14px;margin-top:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
             <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:#1E3A5F;color:#fff;border-radius:4px;font-size:12px;font-weight:700;">1</span>
             <span style="font-size:13px;font-weight:600;color:#1f2937;">消耗性取样</span>
-            <span style="font-size:12px;color:#6b7280;">移动类型 331 · 出库即下账，SAP 不再有库存</span>
           </div>
           <div class="form-group" style="margin:0;">
             <label>消耗量（${esc(b.unit)}）</label>
@@ -1385,7 +1399,7 @@ const InspectionBatch = {
 
         <div style="display:flex;align-items:center;gap:10px;margin:14px 2px 12px;">
           <div style="flex:1;height:1px;background:#e5e7eb;"></div>
-          <div style="font-size:11px;color:#6b7280;">另一笔独立过账</div>
+          <div style="font-size:12px;color:#6b7280;">另一笔独立过账</div>
           <div style="flex:1;height:1px;background:#e5e7eb;"></div>
         </div>
 
@@ -1393,7 +1407,6 @@ const InspectionBatch = {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
             <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:#1E3A5F;color:#fff;border-radius:4px;font-size:12px;font-weight:700;">2</span>
             <span style="font-size:13px;font-weight:600;color:#1f2937;">作为留样</span>
-            <span style="font-size:12px;color:#6b7280;">移动类型 311 · 转储留样库位，到期 551</span>
           </div>
           <div class="form-grid">
             <div class="form-group">
@@ -1432,14 +1445,11 @@ const InspectionBatch = {
           </div>` : ''}
         </div>
 
-        <div style="display:flex;align-items:center;gap:12px;background:#f1f5f9;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin-top:12px;">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;background:#f1f5f9;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin-top:12px;">
           <div style="font-size:13px;font-weight:600;color:#1f2937;">取样总量</div>
-          <div style="font-size:11px;color:#6b7280;">= 消耗量 + 留样量，系统自动计算</div>
-          <div style="flex:1;"></div>
           <input id="ibSampleQty" type="text" readonly tabindex="-1" style="width:120px;text-align:right;border:none;background:transparent;color:#1E3A5F;font-size:20px;font-weight:700;outline:none;" value="0.000">
           <div style="font-size:12px;color:#6b7280;">${esc(b.unit)}</div>
         </div>
-        <div id="ibSplitHint" style="margin-top:6px;font-size:12px;color:#6b7280;"></div>
       </div>`,
       [
         { text:'取消', cls:'btn-secondary', action: ()=>{ InspectionBatch.openDetail(batchId); } },
@@ -1451,20 +1461,12 @@ const InspectionBatch = {
   },
 
   // 取样总量 = 331 消耗量 + 311 留样量，自动计算、只读展示
-  // 2026-12-07：件数 N → N 组凭证 / N 个检验点，消耗量与留样量按「每袋」填写，合计乘件数
+  // 样品件数字段已移除：按单次取样（1 组凭证）计算
   _calcSplit() {
     const num = id => parseFloat((document.getElementById(id) || {}).value) || 0;
-    const consume = num('ibConsumeQty');
-    const retain = num('ibRetainQty');
-    const count = Math.max(1, Math.min(99, parseInt(num('ibSampleCount'), 10) || 1));
-    const perBag = Math.max(0, consume) + Math.max(0, retain);
-    const total = perBag * count;
+    const total = Math.max(0, num('ibConsumeQty')) + Math.max(0, num('ibRetainQty'));
     const f = document.getElementById('ibSampleQty');
     if (f) f.value = total.toFixed(3);
-    const hint = document.getElementById('ibSplitHint');
-    if (hint) hint.textContent = total > 0
-      ? `每袋 ${perBag.toFixed(3)} × ${count} 袋：将生成 ${count} 组 331/311 凭证（消耗 ${(consume*count).toFixed(3)} / 留样 ${(retain*count).toFixed(3)}）与 ${count} 个检验点`
-      : '填写每袋消耗量、留样量与件数后自动计算取样总量';
   },
 
   // 检验批用途 → 样品类别代码（台账 14 类口径）
@@ -1501,10 +1503,10 @@ const InspectionBatch = {
     }
 
     const val = id => ((document.getElementById(id) || {}).value || '').trim();
-    // 2026-12-07：消耗量/留样量按「每袋」填写，件数 N → N 组 331/311 + N 个检验点
+    // 样品件数字段已移除：按单次取样（1 组 331/311）处理
     const consumePer = parseFloat(val('ibConsumeQty')) || 0;
     const retainPer = parseFloat(val('ibRetainQty')) || 0;
-    const count = Math.max(1, Math.min(99, parseInt(val('ibSampleCount'), 10) || 1));
+    const count = 1;
     const perBag = consumePer + retainPer;
     const qty = perBag * count; // 本批合计取样量
     const postDate = val('ibPostDate');
@@ -1513,12 +1515,12 @@ const InspectionBatch = {
     const targetLoc = val('ibTargetLoc');
 
     if (consumePer < 0 || retainPer < 0) { toast('数量不能为负', 'block'); return; }
-    if (perBag <= 0) { toast('请填写每袋消耗量或留样量', 'block'); return; }
+    if (perBag <= 0) { toast('请填写消耗量或留样量', 'block'); return; }
     if (!postDate) { toast('请选择过账日期', 'block'); return; }
     if (retainPer > 0 && !sourceLoc) { toast('请选择移出库存地点（311 发出库位）', 'block'); return; }
     if (retainPer > 0 && !targetLoc) { toast('请选择移入库存地点（留样库位）', 'block'); return; }
 
-    // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量（按每袋口径）
+    // 留样规则强校验：必须留样的物料不能悄悄清零，也不能低于规则留样量
     const rule = (window.RetentionRule && b.materialCode) ? RetentionRule.findRule(b.materialCode, b.plant) : null;
     const need = !!(rule && rule.needSample);
     if (need && retainPer === 0 && !exempt) {
@@ -1526,7 +1528,7 @@ const InspectionBatch = {
       return;
     }
     if (need && retainPer > 0 && Number(retainPer) < Number(rule.sampleQty)) {
-      toast(`每袋留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
+      toast(`留样量不得低于规则要求 ${rule.sampleQty} ${b.unit}`, 'block');
       return;
     }
 
@@ -1539,7 +1541,7 @@ const InspectionBatch = {
       sourceLoc: sourceLoc, targetLoc: targetLoc
     };
 
-    // 双凭证 × 件数：每袋一组独立的 331/311（两张独立物料凭证、可单独冲销）
+    // 双凭证：一组独立的 331/311（两张独立物料凭证、可单独冲销）
     const docs = [];
     const pointLabels = [];
     const stamp = Date.now();
@@ -1549,7 +1551,7 @@ const InspectionBatch = {
         v331: consumePer > 0 ? '4900100' + seq : '',
         v311: retainPer > 0 ? '4900101' + seq : ''
       });
-      // 内部批号 + 样品序号（用户口径：每袋独立标签）
+      // 内部批号 + 样品序号（用户口径：样品独立标签）
       pointLabels.push((b.sapBatch || b.batchNo || 'SAMPLE') + '-' + String(i + 1).padStart(2, '0'));
     }
     const v331 = docs[0].v331, v311 = docs[0].v311;
@@ -1568,7 +1570,7 @@ const InspectionBatch = {
       exempt: exempt
     };
 
-    // 取样记录追加为台账行：每袋一条（每袋一组凭证 + 一个检验点），检验批取样次数不限
+    // 取样记录追加为台账行：每次取样一条（一组凭证），检验批取样次数不限
     b.crossPlantOps = b.crossPlantOps || [];
     const sampleTime = (postDate || '') + ' ' + new Date().toTimeString().slice(0,5);
     docs.forEach((d, i) => {
@@ -1580,24 +1582,24 @@ const InspectionBatch = {
         sampledBy: (window.currentUser && window.currentUser.name) || b.createBy || '质检员',
         sampleTime: sampleTime,
         sampleQty: perBag.toFixed(3), consumeQty: consumePer, retainQty: retainPer,
-        doc331: d.v331, doc311: d.v311, samplingPlanName: '—',
+        doc331: d.v331, doc311: d.v311,
         pointLabels: count > 1 ? [pointLabels[i]] : []  // 常规批量 1，不启用检验点
       });
     });
 
     const parts = [];
-    parts.push(count + ' 袋 / ' + count + ' 组凭证');
+    parts.push(count + ' 组凭证');
     if (v331) parts.push('331×' + count + '（消耗 ' + (consumePer*count).toFixed(3) + ' ' + b.unit + '）');
     if (v311) parts.push('311×' + count + '（留样 ' + (retainPer*count).toFixed(3) + ' ' + b.unit + '）');
     if (count > 1) parts.push('检验点 ' + pointLabels.length + ' 个：' + pointLabels.join('、'));
 
-    // 留样记录最小闭环（2026-12-04）：每袋 311 过账成功后各生成一条留样记录，
+    // 留样记录最小闭环（2026-12-04）：311 过账成功后生成一条留样记录，
     // 规则原值 + 本次实际值落在记录上，供观察任务/销毁流程使用（GMP 225 条）
     if (retainPer > 0 && window.QmStore) {
       docs.forEach((d, i) => {
         if (!d.v311) return;
         const rr = QmStore.createFromSampling(b, retainPer, postDate, d.v311, rule, actual);
-        if (rr && i === 0) parts.push('留样记录 ' + rr.id + ' 等 ' + count + ' 条已生成');
+        if (rr && i === 0) parts.push('留样记录 ' + rr.id + ' 已生成');
       });
     }
 
@@ -1633,50 +1635,10 @@ const InspectionBatch = {
       return;
     }
 
-    // 如果只有一个检验工序，直接进入录入
-    if (inspectionOps.length === 1) {
-      this.openResultEntry(batchId, inspectionOps[0].opNum);
-      return;
-    }
-
-    const opCards = inspectionOps.map((op, i) => {
-      const hasChars = op.chars && op.chars.length > 0;
-      const charCount = hasChars ? op.chars.length : 0;
-      return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <div style="min-width:0;flex:1;">
-          <div style="font-weight:600;font-size:14px;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-family:monospace;color:#6366f1;">${esc(op.opNum)}</span>
-            <span>${esc(op.opTypeName)}</span>
-            <span class="badge badge-sm" style="background:#eef2ff;color:#4338ca;">${esc(op.workCenterName)}</span>
-          </div>
-          <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
-            ${esc(op.description||'—')}
-            ${hasChars
-              ? `<span style="margin-left:8px;color:#059669;">· ${charCount} 个检验特性</span>`
-              : '<span style="margin-left:8px;color:#ef4444;">· 无检验特性</span>'}
-          </div>
-        </div>
-        <button class="btn btn-sm" style="background:#6366f1;color:#fff;flex-shrink:0;" onclick="closeModal();InspectionBatch.openResultEntry('${batchId}','${op.opNum}');">
-          录入结果
-        </button>
-      </div>`;
-    }).join('');
-
-    showModal(
-      `选择检验工序 — ${esc(b.batchNo)}`,
-      `<div style="padding:4px 0;">
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;">
-          <div style="font-weight:600;margin-bottom:4px;">📋 ${esc(b.batchNo)}</div>
-          <div style="color:var(--text-secondary);">物料：${esc(b.materialCode)} ${esc(b.materialName)} | 计划：${esc(b.planNo)}</div>
-        </div>
-        <div style="margin-bottom:8px;font-size:13px;color:var(--text-secondary);">请选择要录入结果的检验工序：</div>
-        <div style="display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow-y:auto;">
-          ${opCards}
-        </div>
-      </div>`,
-      [{ text:'取消', cls:'btn-outline', action: closeModal }],
-      'modal-lg'
-    );
+    // 直接进入第一个有检验特性的工序录入弹窗，不再弹「选择检验工序」中间步骤；
+    // 其余检验工序在录入弹窗左侧层级树中点击切换（switchResultOp）。
+    const first = inspectionOps.find(o => o.chars && o.chars.length) || inspectionOps[0];
+    this.openResultEntry(batchId, first.opNum);
   },
 
   // ==================== 结果录入辅助（三种记录方式） ====================
@@ -1684,8 +1646,32 @@ const InspectionBatch = {
 
   _sampleSizeOf(c) { return Math.max(1, Math.min(50, parseInt((c && c.sampleSize), 10) || 5)); },
 
-  // 检验点来源（2026-12-07 改造）：由取样时录入的样品件数生成，标签 = 内部批号 + 样品序号，
-  // 每袋一组 331/311 + 一个检验点；检验计划里不再写死点名，旧计划的 pointNames 仅作兼容回退。
+  // ---- 检验标识 ----
+  // 检验点在抬头由检验标识统一启用；返回该批对应计划启用的检验标识定义。
+  _markOf(b) {
+    const plan = this._resolvePlan(b);
+    if (!plan || !plan.inspMark) return null;
+    return (typeof ipGetMark === 'function') ? ipGetMark(plan.inspMark) : null;
+  },
+
+  // 现场检验点草稿：按 batchId::opNum 存，切换工序/重开弹窗不丢（提交后写入批次）
+  _draftPoints: {},
+  _dpKey(batchId, opNum) { return batchId + '::' + opNum; },
+  _getDraftPoints(batchId, opNum) {
+    const key = this._dpKey(batchId, opNum);
+    if (!this._draftPoints[key]) this._draftPoints[key] = [];
+    return this._draftPoints[key];
+  },
+
+  // 用一个检验点的维度字段值拼出点名称（如 12-14 / 08:00 / 白班）
+  _pointLabel(mark, dims) {
+    if (!mark) return '检验点';
+    const parts = mark.fields.map(f => (dims && dims[f.key] || '').trim()).filter(Boolean);
+    return parts.length ? parts.join(' / ') : '未命名检验点';
+  },
+
+  // 检验点来源（2026-12-07 改造）：由取样记录中的样品序号生成，标签 = 内部批号 + 样品序号；
+  // 检验计划里不再写死点名，旧计划的 pointNames 仅作兼容回退。
   _pointNamesOf(b, chars) {
     const names = [];
     const recs = (b && b.crossPlantOps || []).filter(o => o.opType === 'sampling');
@@ -1738,20 +1724,21 @@ const InspectionBatch = {
       overridden:!!manual, codeGroup:c.codeGroup || '' };
   },
 
-  _qualInputHtml(c, id) {
+  _qualInputHtml(c, id, savedCode) {
     const ok = c.defaultCode || '合格';
-    const initVd = this._qualVerdict(c, ok);
+    const picked = savedCode || ok;
+    const initVd = this._qualVerdict(c, picked);
     const opts = this._qualCodesOf(c).map(x =>
-      `<option value="${esc(x)}"${x===ok?' selected':''}>${esc(x)}</option>`).join('');
+      `<option value="${esc(x)}"${x===picked?' selected':''}>${esc(x)}</option>`).join('');
     return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
       <select id="${id}" style="width:132px;" data-qok="${esc(ok)}" onchange="InspectionBatch.previewVerdict(this)">
         <option value="">请选择代码</option>${opts}
       </select>
-      <span id="${id}V" style="font-size:11px;color:${initVd==='合格'?'#16a34a':'#dc2626'};" title="系统判定：${initVd}">${initVd}</span>
-      <label style="font-size:11px;color:var(--text-muted);white-space:nowrap;display:flex;align-items:center;gap:3px;">
+      <span id="${id}V" class="ib-result-verdict" style="color:${initVd==='合格'?'#16a34a':'#dc2626'};" title="系统判定：${initVd}">${initVd}</span>
+      <label style="font-size:12px;color:var(--text-secondary);white-space:nowrap;display:flex;align-items:center;gap:3px;">
         <input type="checkbox" id="${id}O" style="margin:0;" onchange="InspectionBatch.toggleOverride(this)">推翻判定
       </label>
-      <select id="${id}X" data-base="${id}" style="width:86px;display:none;font-size:11px;padding:3px;" onchange="InspectionBatch.previewVerdict(this)">
+      <select id="${id}X" data-base="${id}" style="width:86px;display:none;font-size:12px;padding:3px;" onchange="InspectionBatch.previewVerdict(this)">
         <option value="">改判为</option><option value="合格">合格</option><option value="不合格">不合格</option>
       </select>
     </div>`;
@@ -1805,22 +1792,265 @@ const InspectionBatch = {
 
   selectPoint(btn) {
     const tabs = btn.parentElement;
-    tabs.querySelectorAll('.ib-point-tab').forEach(b => { b.className = 'btn btn-secondary btn-sm ib-point-tab'; });
-    btn.className = 'btn btn-primary btn-sm ib-point-tab';
+    tabs.querySelectorAll('.ib-point-tab').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
     const box = tabs.parentElement;
     const idx = Array.from(tabs.querySelectorAll('.ib-point-tab')).indexOf(btn);
     box.querySelectorAll('.ib-point-panel').forEach((p, i) => { p.style.display = (i === idx ? 'block' : 'none'); });
   },
 
-  openResultEntry(batchId, opNum) {
-    const b = this.batchData.find(x => x.id === batchId);
-    if (!b) return toast('检验批未找到', 'block');
-    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
+  // ==================== 检验点模式（抬头启用检验标识） ====================
+  // 概念：抬头选定检验标识后，整份计划全部检验工序按检验点方式录入。
+  // 每道工序现场创建 N 个检验点（数量不限），每个点按标识定义的维度字段定位，
+  // 每个点下录入本工序全部特性的一整组结果。检验点不属于某个特性。
+  _activePoint: {},
 
+  _resultEntryBodyMark(batchId, opNum, b, plan, op, chars, mark) {
+    const inspOps = (plan && plan.operations) ? plan.operations.filter(o => o.opType !== 'sampling') : [];
+    const dpKey = this._dpKey(batchId, opNum);
+    const points = this._getDraftPoints(batchId, opNum);
+    if (!points.length) points.push(this._newDraftPoint());
+    const activeId = this._activePoint[dpKey] || points[0].id;
+    const active = points.find(p => p.id === activeId) || points[0];
+    this._activePoint[dpKey] = active.id;
+
+    const fieldsDesc = mark.fields.map(f => `${f.required ? '★' : ''}${f.label}`).join(' / ');
+
+    // 左侧层级树：检验批 → 各工序 → 当前工序的检验点列表
+    const opTreeHtml = inspOps.map(o => {
+      const isCur = o.opNum === opNum;
+      const cnt = this._getDraftPoints(batchId, o.opNum).length;
+      const click = isCur ? '' : `onclick="InspectionBatch.switchResultOp('${batchId}','${o.opNum}')"`;
+      const node = `<div class="ib-tree-op ${isCur?'cur':''}" ${click} title="${esc(o.opNum)} ${esc(o.opTypeName||'检验')}">
+        <span class="ib-tree-caret">${isCur?'▾':'▸'}</span>
+        <span class="ib-tree-op-name">${esc(o.opNum)} ${esc(o.opTypeName||'检验')}</span>
+        <span class="ib-tree-op-cnt">${cnt}点</span></div>`;
+      if (!isCur) return node;
+      const ptNodes = points.map((p, pi) => {
+        const label = this._pointLabel(mark, p.dims);
+        return `<div class="ib-tree-char ${p.id===active.id?'on':''}" data-pid="${p.id}" onclick="InspectionBatch.selectDraftPoint('${batchId}','${opNum}','${p.id}')">
+          <span class="ib-tree-char-name" title="${esc(label)}">${esc(label)}</span>
+          <span class="ib-tree-mode">点${pi+1}</span><span class="ib-tree-dot"></span></div>`;
+      }).join('');
+      return node + `<div class="ib-tree-op-chars">${ptNodes}
+        <div class="ib-tree-add" onclick="InspectionBatch.addDraftPoint('${batchId}','${opNum}')">+ 新建检验点</div>
+      </div>`;
+    }).join('');
+
+    // 右侧：当前检验点的维度字段 + 本工序全部特性整套结果
+    const dimFields = mark.fields.map(f => ibMarkFieldInput(f, active.id, f.key, active.dims[f.key], batchId, opNum))
+      .join('');
+    const charRows = chars.map((c, ci) => {
+      const isQuant = c.micType === 'quantitative';
+      // 记录方式仍由各特性的 单值/汇总 决定（检验点只决定记录几次，二者正交）
+      const isSingle = this._modeOf(c) === 'single';
+      const n = isSingle ? this._sampleSizeOf(c) : 1;
+      const saved = active.vals[ci] || {};
+      const span = isSingle ? ` rowspan="${n}"` : '';
+      const vtop = isSingle ? ' style="vertical-align:top;"' : '';
+      const badge = isSingle ? `单值 · ${n} 样本` : '汇总';
+      const headCells = `<td${span}${vtop}><span class="ib-result-code">${esc(c.micCode)}</span></td>`
+        + `<td${span}${vtop}>${esc(c.micName)}</td>`
+        + `<td${span}${vtop}><span class="ib-result-spec">${esc(this._specText(c))}</span></td>`
+        + `<td${span} style="white-space:nowrap;vertical-align:top;"><span class="ib-mode-badge">${badge}</span></td>`;
+      if (!isSingle) {
+        const vid = `ibMkV_${active.id}_${ci}`;
+        let input;
+        if (isQuant) {
+          input = `<input type="number" id="${vid}" class="ib-mk-val" step="any" placeholder="实测值" style="width:150px;"
+            data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" value="${esc(saved.value||'')}"
+            oninput="InspectionBatch.previewVerdict(this);InspectionBatch.saveDraftVal('${batchId}','${opNum}','${active.id}',${ci})">`;
+        } else {
+          input = this._qualInputHtml(c, vid, saved.code);
+        }
+        const vdHtml = isQuant ? `<span id="${vid}V" class="ib-result-verdict">${saved.verdict||'—'}</span>` : '';
+        return `<tr>${headCells}<td>${input}</td><td style="width:80px;">${vdHtml}</td></tr>`;
+      }
+      // 单值：每个检验点下按样本量逐条录入样本值
+      const savedSamples = Array.isArray(saved.samples) ? saved.samples : [];
+      return Array.from({length:n}, (_, k) => {
+        const vid = `ibMkV_${active.id}_${ci}_${k}`;
+        const ss = savedSamples[k] || {};
+        let input;
+        if (isQuant) {
+          input = `<input type="number" id="${vid}" class="ib-mk-val" step="any" placeholder="实测值" style="width:130px;"
+            data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" value="${esc(ss.value||'')}"
+            oninput="InspectionBatch.previewVerdict(this);InspectionBatch.saveDraftVal('${batchId}','${opNum}','${active.id}',${ci})">`;
+        } else {
+          input = this._qualInputHtml(c, vid, ss.code);
+        }
+        const vdHtml = isQuant ? `<span id="${vid}V" class="ib-result-verdict">${ss.verdict||'—'}</span>` : '';
+        const lead = k === 0 ? headCells : '';
+        return `<tr>${lead}<td><div class="ib-entry-sno" style="margin-bottom:2px;">样本 ${k+1}</div>${input}</td><td style="width:80px;">${vdHtml}</td></tr>`;
+      }).join('');
+    }).join('');
+
+    return `
+      <div class="ib-entry-crumb">
+        <span class="seg">检验批 ${esc(b.batchNo)}</span><span class="arr">›</span>
+        <span class="seg">工序 ${esc(opNum)} ${esc(op?op.opTypeName:'检验')}</span><span class="arr">›</span>
+        <span class="seg cur">检验点结果录入</span>
+      </div>
+      <div class="ib-mark-banner">
+        <div class="ib-mark-banner-t"><span class="ib-mode-badge">检验标识 ${esc(mark.code)} ${esc(mark.name)}</span><span>${esc(mark.scene)}</span></div>
+        <div class="ib-mark-banner-d">抬头已启用检验点方式：按「${esc(fieldsDesc)}」建立检验点，检验点数量不限（决定记录几次）；每个检验点下录入本工序全部 ${chars.length} 项特性，单值/汇总决定每个检验点内的记录方式。</div>
+      </div>
+      <div class="ib-entry-split">
+        <aside class="ib-tree">
+          <div class="ib-tree-cap">层级导航</div>
+          <div class="ib-tree-root">检验批 ${esc(b.batchNo)}</div>
+          ${opTreeHtml}
+        </aside>
+        <section class="ib-entry-detail">
+          <div class="ib-entry-panel-head">
+            <span class="ib-entry-name">检验点 · ${esc(this._pointLabel(mark, active.dims))}</span>
+            <button class="btn btn-danger btn-xs" style="margin-left:auto;" onclick="InspectionBatch.removeDraftPoint('${batchId}','${opNum}','${active.id}')">删除此检验点</button>
+          </div>
+          <div class="ib-mk-section-t">① 检验点维度字段</div>
+          <div class="ib-mk-dims">${dimFields}</div>
+          <div class="ib-mk-section-t">② 本工序检验结果（全部 ${chars.length} 项特性）</div>
+          <table class="ib-entry-table"><thead><tr><th>MIC编码</th><th>特性</th><th>规格</th><th>记录方式</th><th>实测 / 判定代码</th><th style="width:80px;">判定</th></tr></thead><tbody>${charRows}</tbody></table>
+        </section>
+      </div>`;
+  },
+
+  _newDraftPoint() {
+    return { id: 'P' + Date.now().toString(36) + Math.floor(Math.random()*1000).toString(36), dims:{}, vals:{} };
+  },
+
+  // 现场新建一个检验点并切到它
+  addDraftPoint(batchId, opNum) {
+    const pts = this._getDraftPoints(batchId, opNum);
+    const p = this._newDraftPoint();
+    pts.push(p);
+    this._activePoint[this._dpKey(batchId, opNum)] = p.id;
+    this._rerenderEntry(batchId, opNum);
+  },
+
+  removeDraftPoint(batchId, opNum, pid) {
+    const key = this._dpKey(batchId, opNum);
+    const pts = this._getDraftPoints(batchId, opNum);
+    if (pts.length <= 1) { toast('至少保留一个检验点'); return; }
+    const idx = pts.findIndex(p => p.id === pid);
+    if (idx >= 0) pts.splice(idx, 1);
+    if (this._activePoint[key] === pid) this._activePoint[key] = pts[0].id;
+    this._rerenderEntry(batchId, opNum);
+  },
+
+  selectDraftPoint(batchId, opNum, pid) {
+    this._activePoint[this._dpKey(batchId, opNum)] = pid;
+    this._rerenderEntry(batchId, opNum);
+  },
+
+  // 维度字段变更：更新草稿并刷新左侧点名（不重绘整窗，避免丢失输入焦点）
+  onMarkDim(batchId, opNum, pid, key, el) {
+    const pts = this._getDraftPoints(batchId, opNum);
+    const p = pts.find(x => x.id === pid);
+    if (!p) return;
+    p.dims[key] = el.value || '';
+    const wrap = document.querySelector('#modalBackdrop .ib-entry');
+    if (!wrap) return;
+    const mark = this._markOf(this.batchData.find(x => x.id === batchId));
+    const node = wrap.querySelector(`.ib-tree-char[data-pid="${pid}"] .ib-tree-char-name`);
+    if (node) node.textContent = this._pointLabel(mark, p.dims);
+    const name = wrap.querySelector('.ib-entry-panel-head .ib-entry-name');
+    if (name) name.textContent = '检验点 · ' + this._pointLabel(mark, p.dims);
+  },
+
+  // 从 DOM 读取某检验点下一项特性的录入结果（汇总=一格；单值=按样本量逐条）
+  // 当前检验点的控件不在 DOM 中（其他检验点）时返回 null
+  _readMarkCharFromDom(pid, ci, c) {
+    const isSingle = this._modeOf(c) === 'single';
+    if (!isSingle) {
+      const vid = `ibMkV_${pid}_${ci}`;
+      if (!document.getElementById(vid)) return null;
+      if (c.micType === 'qualitative') {
+        const q = this._qualResultOf(c, vid);
+        return { recordMode:'summary', value:q.code, code:q.code, verdict:q.verdict,
+          autoVerdict:q.autoVerdict, overridden:q.overridden };
+      }
+      const el = document.getElementById(vid);
+      const raw = el ? (el.value || '') : '';
+      return { recordMode:'summary', value:raw.trim(), verdict:this._verdictOf(c, raw.trim()) };
+    }
+    const n = this._sampleSizeOf(c);
+    const samples = [];
+    for (let k = 0; k < n; k++) {
+      const vid = `ibMkV_${pid}_${ci}_${k}`;
+      if (!document.getElementById(vid)) return null;
+      if (c.micType === 'qualitative') {
+        const q = this._qualResultOf(c, vid);
+        samples.push({ no:k+1, value:q.code, code:q.code, verdict:q.verdict,
+          autoVerdict:q.autoVerdict, overridden:q.overridden });
+      } else {
+        const el = document.getElementById(vid);
+        const raw = el ? (el.value || '') : '';
+        samples.push({ no:k+1, value:raw.trim(), verdict:this._verdictOf(c, raw.trim()) });
+      }
+    }
+    const pass = samples.filter(s => s.verdict === '合格').length;
+    const fail = samples.filter(s => s.verdict === '不合格').length;
+    return { recordMode:'single', sampleSize:n, samples,
+      value:`n=${n} · 合格 ${pass} / 不合格 ${fail}`,
+      verdict: fail > 0 ? '不合格' : (pass === n ? '合格' : '') };
+  },
+
+  // 特性实测值变更：存入草稿（汇总/单值均按当前 DOM 重新读取该项特性）
+  saveDraftVal(batchId, opNum, pid, ci) {
+    const pts = this._getDraftPoints(batchId, opNum);
+    const p = pts.find(x => x.id === pid);
+    if (!p) return;
+    const b = this.batchData.find(x => x.id === batchId);
+    const plan = this._resolvePlan(b);
+    const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
+    const c = ((op && op.chars) || [])[ci];
+    if (!c) return;
+    const patch = this._readMarkCharFromDom(pid, ci, c);
+    if (patch) p.vals[ci] = patch;
+  },
+
+  // 重绘前把当前 DOM 中每个检验点、每项特性的值同步进草稿，避免切点丢失
+  _syncMarkDraftFromDom(batchId, opNum) {
+    const b = this.batchData.find(x => x.id === batchId);
+    const plan = this._resolvePlan(b);
+    const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
+    const chars = (op && op.chars) ? op.chars : [];
+    const pts = this._getDraftPoints(batchId, opNum);
+    pts.forEach(pt => {
+      chars.forEach((c, ci) => {
+        const patch = this._readMarkCharFromDom(pt.id, ci, c);
+        if (patch) pt.vals[ci] = patch;
+      });
+    });
+  },
+
+  // 仅替换录入区内容（保留弹窗外壳）
+  _rerenderEntry(batchId, opNum) {
+    const root = document.querySelector('#modalBackdrop .ib-entry');
+    if (!root) return;
+    const b = this.batchData.find(x => x.id === batchId);
+    if (this._markOf(b)) this._syncMarkDraftFromDom(batchId, opNum);
+    const body = this._resultEntryBody(batchId, opNum);
+    if (!body) return;
+    root.innerHTML = body;
+    root.dataset.opNum = opNum;
+  },
+
+  // 构建「结果录入」弹窗主体（左侧层级树 + 右侧录入面板）。
+  // 单独抽出：切换工序时只替换 .ib-entry 内容，不重建弹窗外壳，消除「整窗重开」闪烁。
+  _resultEntryBody(batchId, opNum) {
+    const b = this.batchData.find(x => x.id === batchId);
     const plan = this._resolvePlan(b);
     const op = (plan && plan.operations) ? plan.operations.find(o => o.opNum === opNum) : null;
     const chars = (op && op.chars && op.chars.length > 0) ? op.chars : [];
-    if (!chars.length) { toast('该检验工序暂无检验特性，请检查检验计划配置'); return; }
+    if (!chars.length) return '';
+
+    // 抬头启用检验标识：整份计划所有工序按检验点方式录入（现场建点，每点下成套特性）
+    const mark = this._markOf(b);
+    if (mark) return this._resultEntryBodyMark(batchId, opNum, b, plan, op, chars, mark);
+
+    // 全部检验工序：供左侧层级树展示「检验批 → 多工序 → 特性」三层，点击可切换工序
+    const inspOps = (plan && plan.operations) ? plan.operations.filter(o => o.opType !== 'sampling') : [];
 
     const groups = {
       summary: chars.filter(c => this._modeOf(c) === 'summary'),
@@ -1828,121 +2058,190 @@ const InspectionBatch = {
       point:   chars.filter(c => this._modeOf(c) === 'point')
     };
 
-    // ① 汇总记录：每个特性一格
-    const summaryRows = groups.summary.map((c, i) => {
-      const isQuant = c.micType === 'quantitative';
-      const inputHtml = isQuant
-        ? `<div style="display:flex;align-items:center;gap:8px;">
-            <input type="number" id="ibCharVal_${i}" step="any" placeholder="实测值" style="width:120px;"
-              data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">
-            <span style="font-size:12px;color:var(--text-muted);">${c.unit||''}</span>
-            <span id="ibCharVal_${i}V" style="font-size:11px;color:var(--text-muted);">—</span>
-          </div>`
-        : this._qualInputHtml(c, 'ibCharVal_' + i);
-      return `<tr>
-        <td><span style="font-family:monospace;font-size:11px;color:#2563eb;font-weight:500;">${esc(c.micCode)}</span></td>
-        <td><strong>${esc(c.micName)}</strong></td>
-        <td style="font-size:12px;">${esc(c.methodName)||'—'}</td>
-        <td style="font-family:monospace;font-size:12px;">${esc(this._specText(c))}</td>
-        <td>${inputHtml}</td>
-      </tr>`;
-    }).join('');
+    // ===== 方案B：左侧层级树（检验批 → 工序 → 特性）+ 右侧单特性录入 =====
+    // 录入控件 id 保持与 submitResult 完全一致（ibCharVal_i / ibSamp_si_k / ibPt_pi_ci），
+    // 全部保留在 DOM 中，仅用 display 切换右侧面板，提交逻辑无需改动。
+    const modeLabel = m => m === 'summary' ? '汇总记录' : m === 'single' ? '单值记录' : '检验点/按件成套';
+    const modeShort = m => m === 'summary' ? '汇总' : m === 'single' ? '单值' : '按件';
 
-    // ② 单值记录：按样本量展开 N 行
-    const singleCards = groups.single.map((c, si) => {
-      const n = this._sampleSizeOf(c);
-      const isQuant = c.micType === 'quantitative';
-      const rows = Array.from({length:n}, (_, k) => {
+    // 以「特性」为单元构建面板；检验点的多个特性归到同一个单元（共用一套检验点）
+    const units = [];
+    groups.summary.forEach((c, i) => units.push({ c, mode:'summary', gi:i, key:'char_'+i }));
+    groups.single.forEach((c, si) => units.push({ c, mode:'single', gi:si, key:'samp_'+si }));
+    if (groups.point.length) units.push({ cs:groups.point, mode:'point', key:'point' });
+
+    const unitPanel = (u, ui) => {
+      const head = u.mode === 'point'
+        ? `<div class="ib-entry-panel-head"><span class="ib-entry-name">检验点 / 按件成套</span><span class="ib-mode-badge">${u.cs.length} 项特性</span></div>
+           <div class="ib-entry-meta">一个检验点下录入整套特性 · 标签取内部批号 + 样品序号</div>`
+        : `<div class="ib-entry-panel-head"><span class="ib-result-code">${esc(u.c.micCode)}</span><span class="ib-entry-name">${esc(u.c.micName)}</span><span class="ib-mode-badge">${modeLabel(u.mode)}</span></div>
+           <div class="ib-entry-meta">检验方法：${esc(u.c.methodName)||'—'} · 规格：<span class="ib-result-spec">${esc(this._specText(u.c))}</span></div>`;
+
+      if (u.mode === 'summary') {
+        const c = u.c, i = u.gi, isQuant = c.micType === 'quantitative';
         const inp = isQuant
-          ? `<input type="number" id="ibSamp_${si}_${k}" step="any" placeholder="样本 ${k+1}" style="width:120px;"
-              data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
-          : this._qualInputHtml(c, `ibSamp_${si}_${k}`);
-        const vdCell = isQuant
-          ? `<span id="ibSamp_${si}_${k}V" style="font-size:11px;color:var(--text-muted);">—</span>` : '';
-        return `<tr><td style="width:70px;color:var(--text-secondary);">样本 ${k+1}</td><td>${inp}</td><td style="width:70px;">${vdCell}</td></tr>`;
+          ? `<input type="number" id="ibCharVal_${i}" step="any" placeholder="请输入实测值" style="width:180px;"
+               data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">
+             <span class="ib-result-unit">${c.unit||''}</span>
+             <span id="ibCharVal_${i}V" class="ib-result-verdict">—</span>`
+          : this._qualInputHtml(c, 'ibCharVal_' + i);
+        return head + `<div class="ib-entry-form"><div class="ib-entry-field"><label class="ib-entry-label">实测值 / 判定代码</label><div class="ib-field-row">${inp}</div></div></div>`;
+      }
+      if (u.mode === 'single') {
+        const c = u.c, si = u.gi, n = this._sampleSizeOf(c), isQuant = c.micType === 'quantitative';
+        const rows = Array.from({length:n}, (_, k) => {
+          const inp = isQuant
+            ? `<input type="number" id="ibSamp_${si}_${k}" step="any" placeholder="样本 ${k+1}" style="width:150px;"
+                 data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
+            : this._qualInputHtml(c, `ibSamp_${si}_${k}`);
+          const vd = isQuant ? `<span id="ibSamp_${si}_${k}V" class="ib-result-verdict">—</span>` : '';
+          return `<tr><td class="ib-entry-sno">样本 ${k+1}</td><td>${inp}</td><td style="width:70px;">${vd}</td></tr>`;
+        }).join('');
+        return head + `<div class="ib-entry-form"><table class="ib-entry-table"><thead><tr><th style="width:90px;">样本</th><th>实测值 / 判定代码</th><th style="width:80px;">自动判定</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      }
+      // point
+      const pcs = u.cs;
+      const points = this._pointNamesOf(b, pcs);
+      const tabs = points.map((p, pi) => `<button class="ib-point-tab ${pi===0?'on':''}" onclick="InspectionBatch.selectPoint(this)">${esc(p)}</button>`).join('');
+      const panels = points.map((p, pi) => {
+        const rows = pcs.map((c, ci) => {
+          const isQuant = c.micType === 'quantitative';
+          const inp = isQuant
+            ? `<input type="number" id="ibPt_${pi}_${ci}" step="any" placeholder="实测值" style="width:150px;" data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
+            : this._qualInputHtml(c, `ibPt_${pi}_${ci}`);
+          const vd = isQuant ? `<span id="ibPt_${pi}_${ci}V" class="ib-result-verdict">—</span>` : '';
+          return `<tr><td><span class="ib-result-code">${esc(c.micCode)}</span></td><td>${esc(c.micName)}</td><td><span class="ib-result-spec">${esc(this._specText(c))}</span></td><td>${inp}</td><td style="width:70px;">${vd}</td></tr>`;
+        }).join('');
+        return `<div class="ib-point-panel" style="display:${pi===0?'block':'none'};margin-top:10px;">
+          <table class="ib-entry-table"><thead><tr><th>MIC编码</th><th>特性</th><th>规格</th><th>实测 / 判定</th><th>自动判定</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>`;
       }).join('');
-      return `<div style="border:1px solid #eef1f4;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <span style="font-family:monospace;font-size:11px;color:#2563eb;">${esc(c.micCode)}</span><b>${esc(c.micName)}</b>
-          <span style="font-size:11px;color:var(--text-muted);">样本量 n=${n}（检验计划定义） · 规格 ${esc(this._specText(c))}</span>
-        </div>
-        <table style="width:100%;font-size:12px;border-collapse:collapse;">${rows}</table>
+      return head + `<div class="ib-entry-form"><div class="ib-point-tabs">${tabs}</div>${panels}</div>`;
+    };
+
+    // 左侧层级树节点
+    const treeNodes = units.map((u, ui) => {
+      const name = u.mode === 'point' ? `检验点 / 按件成套` : `${esc(u.c.micName)}`;
+      const code = u.mode === 'point' ? `${u.cs.length} 项特性` : esc(u.c.micCode);
+      return `<div class="ib-tree-char ${ui===0?'on':''}" data-ibunit="${ui}" onclick="InspectionBatch.selectEntryUnit(this)">
+        <span class="ib-tree-char-name" title="${name}">${name}</span>
+        <span class="ib-tree-mode">${modeShort(u.mode)}</span>
+        <span class="ib-tree-dot"></span>
       </div>`;
     }).join('');
 
-    // ③ 检验点 / 按件成套：左侧点列表 + 右侧整套特性
-    const pointChars = groups.point;
-    const points = this._pointNamesOf(b, pointChars);
-    const pointTabs = points.map((p, i) => `<button class="btn ${i===0?'btn-primary':'btn-secondary'} btn-sm ib-point-tab" onclick="InspectionBatch.selectPoint(this)">${esc(p)}</button>`).join('');
-    const pointSource = (b && (b.crossPlantOps || []).some(o => o.opType === 'sampling' && (o.pointLabels || []).length))
-      ? `检验点来自本批取样录入的 ${points.length} 袋样品（内部批号 + 样品序号），每袋录一套特性`
-      : '检验点未从取样记录读取；如已取样请检查取样件数，旧计划点名仅作兼容显示';
-    const pointPanels = points.map((p, pi) => {
-      const rows = pointChars.map((c, ci) => {
-        const isQuant = c.micType === 'quantitative';
-        const inp = isQuant
-          ? `<input type="number" id="ibPt_${pi}_${ci}" step="any" placeholder="实测值" style="width:130px;" data-ctype="quantitative" data-lo="${esc(c.lowerSpec||'')}" data-hi="${esc(c.upperSpec||'')}" oninput="InspectionBatch.previewVerdict(this)">`
-          : this._qualInputHtml(c, `ibPt_${pi}_${ci}`);
-        const vdCell = isQuant
-          ? `<span id="ibPt_${pi}_${ci}V" style="font-size:11px;color:var(--text-muted);">—</span>` : '';
-        return `<tr>
-          <td style="font-family:monospace;font-size:11px;color:#2563eb;">${esc(c.micCode)}</td>
-          <td><b>${esc(c.micName)}</b></td>
-          <td style="font-family:monospace;font-size:12px;">${esc(this._specText(c))}</td>
-          <td>${inp}</td>
-          <td style="width:70px;">${vdCell}</td>
-        </tr>`;
-      }).join('');
-      return `<div class="ib-point-panel" style="display:${pi===0?'block':'none'};margin-top:10px;">
-        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">当前检验点：<b>${esc(p)}</b> · 该点需记录 ${pointChars.length} 项特性</div>
-        <table style="width:100%;font-size:12px;border-collapse:collapse;border:1px solid #eef1f4;">
-          <thead><tr style="background:#f8fafc;color:var(--text-secondary);"><th>MIC编码</th><th>特性</th><th>规格</th><th>实测 / 判定</th><th>自动判定</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
+    // 右侧面板
+    const panels = units.map((u, ui) => `<div class="ib-entry-panel" data-ibunit="${ui}" style="display:${ui===0?'block':'none'};">${unitPanel(u, ui)}</div>`).join('');
+
+    // 左侧层级树的「工序」层：列出全部检验工序，当前工序展开特性，点其他工序切换
+    const opTreeHtml = inspOps.map(o => {
+      const isCur = o.opNum === opNum;
+      const oc = (o.chars || []).length;
+      const click = isCur ? '' : `onclick="InspectionBatch.switchResultOp('${batchId}','${o.opNum}')"`;
+      const node = `<div class="ib-tree-op ${isCur?'cur':''}" ${click} title="${esc(o.opNum)} ${esc(o.opTypeName||'检验')}${isCur?'（当前工序）':'（点击切换）'}">
+        <span class="ib-tree-caret">${isCur?'▾':'▸'}</span>
+        <span class="ib-tree-op-name">${esc(o.opNum)} ${esc(o.opTypeName||'检验')}</span>
+        <span class="ib-tree-op-cnt">${oc}项</span></div>`;
+      const sub = isCur ? `<div class="ib-tree-op-chars">${treeNodes}</div>` : '';
+      return node + sub;
     }).join('');
 
-    const section = (title, mode, body) => body ? `
-      <div style="margin-bottom:18px;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <b style="font-size:13px;">${title}</b>
-          <span class="badge ${IB_RESULT_MODES[mode].badge} badge-sm">${IB_RESULT_MODES[mode].label}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${IB_RESULT_MODES[mode].desc}</span>
-        </div>
-        ${body}
-      </div>` : '';
+    return `
+      <div class="ib-entry-crumb">
+        <span class="seg">检验批 ${esc(b.batchNo)}</span><span class="arr">›</span>
+        <span class="seg">工序 ${esc(opNum)} ${esc(op?op.opTypeName:'检验')}</span><span class="arr">›</span>
+        <span class="seg cur">特性录入</span>
+      </div>
+      <div class="ib-entry-split">
+        <aside class="ib-tree">
+          <div class="ib-tree-cap">层级导航</div>
+          <div class="ib-tree-root">检验批 ${esc(b.batchNo)}</div>
+          ${opTreeHtml}
+        </aside>
+        <section class="ib-entry-detail">
+          ${panels}
+        </section>
+      </div>`;
+  },
 
-    const singleCount = groups.single.reduce((n,c) => n + this._sampleSizeOf(c), 0);
-    const pointCount = pointChars.length ? points.length * pointChars.length : 0;
+  openResultEntry(batchId, opNum) {
+    const b = this.batchData.find(x => x.id === batchId);
+    if (!b) return toast('检验批未找到', 'block');
+    if (['CANC','CLSD','DEC'].includes(b.status)) return toast('当前状态不允许录入结果', 'block');
+
+    const body = this._resultEntryBody(batchId, opNum);
+    if (!body) return toast('该检验工序暂无检验特性，请检查检验计划配置');
 
     showModal(
       `录入检验结果 — ${b.batchNo}`,
-      `<div style="padding:4px 0;">
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;">
-          <div style="font-weight:600;margin-bottom:4px;">工序 ${esc(opNum)} · ${esc(op?op.opTypeName:'检验')} · ${esc(op?op.workCenterName:'—')}</div>
-          <div style="color:var(--text-secondary);">检验批号：${esc(b.batchNo)} | 物料：${esc(b.materialCode)} ${esc(b.materialName)} | 计划：${esc(b.planNo)}</div>
-        </div>
-        ${section('汇总记录', 'summary', summaryRows ? `<table class="data-table" style="min-width:100%;"><thead><tr>
-          <th style="width:130px;">MIC编码</th><th>MIC名称</th><th style="width:140px;">检验方法</th><th style="width:130px;">规格范围</th><th style="width:220px;">实测值 / 判定</th>
-        </tr></thead><tbody>${summaryRows}</tbody></table>` : '')}
-        ${section('单值记录', 'single', singleCards)}
-        ${section('检验点 / 按件成套', 'point', pointPanels ? `<div style="font-size:12px;color:var(--text-secondary);background:#f8fafc;border:1px solid #eef1f4;border-radius:6px;padding:8px 12px;margin-bottom:10px;">${esc(pointSource)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${pointTabs}</div>${pointPanels}` : '')}
-        <div class="form-group full" style="margin-top:12px;">
-          <label>备注</label>
-          <input type="text" id="ibResultRemark" placeholder="可选填写备注" style="width:100%;">
-        </div>
-        <div style="background:#f8fafc;border:1px solid #eef1f4;border-radius:8px;padding:8px 14px;margin-top:12px;font-size:12px;color:var(--text-secondary);">
-          SAP 回写预估：<b style="color:#1E3A5F;">${groups.summary.length + singleCount + pointCount} 条</b>
-          （汇总 ${groups.summary.length} + 单值 ${singleCount} + 检验点 ${pointCount}）
-        </div>
-      </div>`,
+      `<div class="ib-entry" data-batch-id="${batchId}" data-op-num="${esc(opNum)}">${body}</div>`,
       [
         { text:'取消', cls:'btn-secondary', action: ()=>{ InspectionBatch.openDetail(batchId); } },
-        { text:'保存草稿', cls:'btn-secondary', action: ()=>{ toast('草稿已保存'); InspectionBatch.openDetail(batchId); } },
-        { text:'提交结果', cls:'btn-primary', action: ()=>{ InspectionBatch.submitResult(batchId, opNum); } }
+        // 提交时从 DOM 读取当前工序，切换工序后无需重绑底部按钮
+        { text:'提交结果', cls:'btn-primary', action: ()=>{
+            const root = document.querySelector('#modalBackdrop .ib-entry');
+            InspectionBatch.submitResult(batchId, root ? root.dataset.opNum : null);
+          } }
       ],
       'modal-xl'
     );
+    this.refreshEntryDots();
+  },
+
+  // 左侧树点选其他工序：仅替换 .ib-entry 内容、保留弹窗外壳，避免整窗重开闪烁。
+  switchResultOp(batchId, opNum) {
+    const root = document.querySelector('#modalBackdrop .ib-entry');
+    if (!root) { this.openResultEntry(batchId, opNum); return; }
+    if (root.dataset.opNum === opNum) return;
+    const body = this._resultEntryBody(batchId, opNum);
+    if (!body) return toast('该检验工序暂无检验特性，请检查检验计划配置');
+    root.innerHTML = body;
+    root.dataset.opNum = opNum;
+    this.refreshEntryDots();
+  },
+
+  // 左侧树点选：用 display 切换右侧面板（DOM 保留，submitResult 可统一收集全部录入）
+  selectEntryUnit(node) {
+    const idx = node.dataset.ibunit;
+    const wrap = node.closest('.ib-entry');
+    if (!wrap) return;
+    wrap.querySelectorAll('.ib-tree-char').forEach(n => n.classList.toggle('on', n === node));
+    wrap.querySelectorAll('.ib-entry-panel').forEach(p => { p.style.display = (p.dataset.ibunit === idx ? 'block' : 'none'); });
+  },
+
+  stepEntryUnit(delta) {
+    const wrap = document.querySelector('.ib-entry');
+    if (!wrap) return;
+    const nodes = Array.from(wrap.querySelectorAll('.ib-tree-char'));
+    const cur = nodes.findIndex(n => n.classList.contains('on'));
+    const next = Math.max(0, Math.min(nodes.length - 1, cur + delta));
+    if (next === cur) return;
+    this.selectEntryUnit(nodes[next]);
+  },
+
+  _updateEntryNav(wrap, idx) {
+    const total = wrap.querySelectorAll('.ib-tree-char').length;
+    const prev = wrap.querySelector('#ibEntryPrev'), next = wrap.querySelector('#ibEntryNext'), pos = wrap.querySelector('#ibEntryPos');
+    if (prev) prev.disabled = (idx === 0);
+    if (next) next.disabled = (idx === total - 1);
+    if (pos) pos.textContent = (idx + 1) + ' / ' + total;
+  },
+
+  // 刷新左侧树状态点：面板内存在已填值即点亮
+  refreshEntryDots() {
+    const wrap = document.querySelector('.ib-entry');
+    if (!wrap) return;
+    wrap.querySelectorAll('.ib-tree-char').forEach(node => {
+      const panel = wrap.querySelector('.ib-entry-panel[data-ibunit="' + node.dataset.ibunit + '"]');
+      const dot = node.querySelector('.ib-tree-dot');
+      if (!panel || !dot) return;
+      let filled = false;
+      panel.querySelectorAll('input[type=number], select').forEach(el => {
+        if (el.type === 'checkbox' || (el.id || '').endsWith('X')) return; // 改判下拉不计入
+        if ((el.value || '').trim()) filled = true;
+      });
+      dot.classList.toggle('done', filled);
+    });
   },
 
   submitResult(batchId, opNum) {
@@ -1963,6 +2262,7 @@ const InspectionBatch = {
       : null;
     const chars = (op && op.chars) ? op.chars : [];
     const remark = (document.getElementById('ibResultRemark')?.value||'').trim();
+    const mark = this._markOf(b);
 
     const groups = {
       summary: chars.filter(c => this._modeOf(c) === 'summary'),
@@ -1974,65 +2274,127 @@ const InspectionBatch = {
     const baseOf = c => ({ micCode:c.micCode, micName:c.micName, micType:c.micType, methodName:c.methodName,
       unit:c.unit, lowerSpec:c.lowerSpec, upperSpec:c.upperSpec, opNum, by, time:now });
 
-    // 按三种记录方式收集，保留规格上下文供详情展示与趋势回写
+    // 按记录方式收集，保留规格上下文供详情展示与趋势回写
     let allValid = true;
     const results = [];
 
-    // ① 汇总：每个特性 1 条
-    groups.summary.forEach((c, i) => {
-      const id = 'ibCharVal_' + i;
-      const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
-      const el = document.getElementById(id);
-      const val = q ? q.code : ((el && el.value || '').trim());
-      if (!val) allValid = false;
-      const rec = Object.assign(baseOf(c), { recordMode:'summary', value:val,
-        verdict: q ? q.verdict : this._verdictOf(c, val) });
-      if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
-      results.push(rec);
-    });
-
-    // ② 单值：每个样本 1 条，特性结果附带样本明细
-    groups.single.forEach((c, si) => {
-      const n = this._sampleSizeOf(c);
-      const isQuant = c.micType === 'quantitative';
-      const samples = [];
-      for (let k = 0; k < n; k++) {
-        const id = `ibSamp_${si}_${k}`;
-        const q = !isQuant ? this._qualResultOf(c, id) : null;
-        const el = document.getElementById(id);
-        const val = q ? q.code : ((el && el.value || '').trim());
-        if (!val) allValid = false;
-        const sample = { no:k+1, value:val, verdict: q ? q.verdict : this._verdictOf(c, val) };
-        if (q) Object.assign(sample, { code:q.code, autoVerdict:q.autoVerdict, overridden:q.overridden });
-        samples.push(sample);
-      }
-      const pass = samples.filter(s => s.verdict === '合格').length;
-      results.push(Object.assign(baseOf(c), {
-        recordMode:'single', sampleSize:n, samples,
-        value:`n=${n} · 合格 ${pass} / 不合格 ${n-pass}`,
-        verdict: samples.some(s => s.verdict === '不合格') ? '不合格' : '合格'
-      }));
-    });
-
-    // ③ 检验点：每个点 × 每项特性各 1 条
-    if (groups.point.length) {
-      const points = this._pointNamesOf(b, groups.point);
-      points.forEach((p, pi) => {
-        groups.point.forEach((c, ci) => {
-          const id = `ibPt_${pi}_${ci}`;
-          const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
-          const el = document.getElementById(id);
-          const val = q ? q.code : ((el && el.value || '').trim());
+    if (mark) {
+      // ===== 检验点模式：检验点决定记录几次（点数不限）；每个点内各特性仍按 单值/汇总 记录 =====
+      // 先把当前渲染点的 DOM 值同步进草稿（其他点只存草稿、不在 DOM 中）
+      this._syncMarkDraftFromDom(batchId, opNum);
+      const points = this._getDraftPoints(batchId, opNum);
+      points.forEach(pt => {
+        // 校验必输维度字段
+        let dimOk = true;
+        mark.fields.forEach(f => {
+          if (f.required && !(pt.dims[f.key] || '').trim()) dimOk = false;
+        });
+        if (!dimOk) allValid = false;
+        const pointLabel = this._pointLabel(mark, pt.dims);
+        const pointDims = Object.assign({}, pt.dims);
+        const pointFields = { point:pointLabel, pointDims, markCode:mark.code, markName:mark.name };
+        chars.forEach((c, ci) => {
+          const savedV = (pt.vals[ci] || {});
+          if (this._modeOf(c) === 'single') {
+            // 单值：本检验点下按样本量逐条样本结果
+            const n = this._sampleSizeOf(c);
+            const savedSamples = Array.isArray(savedV.samples) ? savedV.samples : [];
+            const samples = [];
+            for (let k = 0; k < n; k++) {
+              const s = savedSamples[k] || {};
+              const val = String(s.value || '').trim();
+              if (!val) allValid = false;
+              const smp = { no:k+1, value:val, verdict: s.verdict || this._verdictOf(c, val) };
+              if (c.micType === 'qualitative') {
+                smp.code = s.code || val; smp.autoVerdict = s.autoVerdict; smp.overridden = !!s.overridden;
+              }
+              samples.push(smp);
+            }
+            const pass = samples.filter(s => s.verdict === '合格').length;
+            const fail = samples.filter(s => s.verdict === '不合格').length;
+            const rec = Object.assign(baseOf(c), pointFields, {
+              recordMode:'single', sampleSize:n, samples,
+              value:`n=${n} · 合格 ${pass} / 不合格 ${fail}`,
+              verdict: fail > 0 ? '不合格' : '合格'
+            });
+            if (c.micType === 'qualitative') rec.codeGroup = c.codeGroup || '';
+            results.push(rec);
+            return;
+          }
+          // 汇总：本检验点下一格汇总值
+          const q = c.micType === 'qualitative'
+            ? { code:savedV.code || c.defaultCode || '合格', verdict:savedV.verdict || this._qualVerdict(c, savedV.code || c.defaultCode || '合格'), autoVerdict:savedV.autoVerdict, overridden:savedV.overridden, codeGroup:c.codeGroup }
+            : null;
+          const val = q ? q.code : String(savedV.value || '').trim();
           if (!val) allValid = false;
-          const rec = Object.assign(baseOf(c), { recordMode:'point', point:p, value:val,
+          const rec = Object.assign(baseOf(c), pointFields, { recordMode:'summary', value:val,
             verdict: q ? q.verdict : this._verdictOf(c, val) });
           if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
           results.push(rec);
         });
       });
+      // 提交成功后清空该工序草稿
+      if (allValid) {
+        this._draftPoints[this._dpKey(batchId, opNum)] = [];
+        delete this._activePoint[this._dpKey(batchId, opNum)];
+      }
+    } else {
+      // ① 汇总：每个特性 1 条
+      groups.summary.forEach((c, i) => {
+        const id = 'ibCharVal_' + i;
+        const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
+        const el = document.getElementById(id);
+        const val = q ? q.code : ((el && el.value || '').trim());
+        if (!val) allValid = false;
+        const rec = Object.assign(baseOf(c), { recordMode:'summary', value:val,
+          verdict: q ? q.verdict : this._verdictOf(c, val) });
+        if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
+        results.push(rec);
+      });
+
+      // ② 单值：每个样本 1 条，特性结果附带样本明细
+      groups.single.forEach((c, si) => {
+        const n = this._sampleSizeOf(c);
+        const isQuant = c.micType === 'quantitative';
+        const samples = [];
+        for (let k = 0; k < n; k++) {
+          const id = `ibSamp_${si}_${k}`;
+          const q = !isQuant ? this._qualResultOf(c, id) : null;
+          const el = document.getElementById(id);
+          const val = q ? q.code : ((el && el.value || '').trim());
+          if (!val) allValid = false;
+          const sample = { no:k+1, value:val, verdict: q ? q.verdict : this._verdictOf(c, val) };
+          if (q) Object.assign(sample, { code:q.code, autoVerdict:q.autoVerdict, overridden:q.overridden });
+          samples.push(sample);
+        }
+        const pass = samples.filter(s => s.verdict === '合格').length;
+        results.push(Object.assign(baseOf(c), {
+          recordMode:'single', sampleSize:n, samples,
+          value:`n=${n} · 合格 ${pass} / 不合格 ${n-pass}`,
+          verdict: samples.some(s => s.verdict === '不合格') ? '不合格' : '合格'
+        }));
+      });
+
+      // ③ 兼容旧数据：特性级 point（仅历史计划，新概念已移到抬头）
+      if (groups.point.length) {
+        const points = this._pointNamesOf(b, groups.point);
+        points.forEach((p, pi) => {
+          groups.point.forEach((c, ci) => {
+            const id = `ibPt_${pi}_${ci}`;
+            const q = c.micType === 'qualitative' ? this._qualResultOf(c, id) : null;
+            const el = document.getElementById(id);
+            const val = q ? q.code : ((el && el.value || '').trim());
+            if (!val) allValid = false;
+            const rec = Object.assign(baseOf(c), { recordMode:'point', point:p, value:val,
+              verdict: q ? q.verdict : this._verdictOf(c, val) });
+            if (q) Object.assign(rec, { code:q.code, codeGroup:q.codeGroup, autoVerdict:q.autoVerdict, overridden:q.overridden });
+            results.push(rec);
+          });
+        });
+      }
     }
 
-    if (!allValid) { toast('请填写所有检验特性 / 样本 / 检验点的实测值'); return; }
+    if (!allValid) { toast(mark ? '请填写所有检验点的必填维度字段及实测值' : '请填写所有检验特性 / 样本 / 检验点的实测值'); return; }
 
     // SAP QM 回写映射（原型生成，接口字段确认后可直接按此结构回写）
     b.sapResultWriteBack = {
@@ -2042,12 +2404,14 @@ const InspectionBatch = {
       records: results.reduce((arr, r) => {
         if (r.recordMode === 'single' && Array.isArray(r.samples)) {
           r.samples.forEach(s => arr.push({ micCode:r.micCode, resultType:'SINGLE_VALUE',
-            point:'', sampleNo:s.no, value:s.value, verdict:s.verdict,
+            point:r.point || '', pointDims:r.pointDims || null, markCode:r.markCode || '',
+            sampleNo:s.no, value:s.value, verdict:s.verdict,
             code:s.code || '', codeGroup:r.codeGroup || '', overridden:!!s.overridden }));
         } else {
           arr.push({ micCode:r.micCode,
             resultType: r.recordMode === 'point' ? 'POINT_RESULT' : 'SUMMARY',
             point: r.point || '', sampleNo: 0, value:r.value, verdict:r.verdict,
+            pointDims: r.pointDims || null, markCode: r.markCode || '',
             code:r.code || '', codeGroup:r.codeGroup || '', overridden:!!r.overridden });
         }
         return arr;
@@ -2171,7 +2535,7 @@ const InspectionBatch = {
           return `<tr style="background:#f8fafc;">
             <td style="font-size:12px;">${i + 1}</td>
             <td style="font-weight:500;font-size:13px;">${esc(r.micName)}</td>
-            <td style="font-family:monospace;font-size:11px;color:var(--text-secondary);">${specRange}</td>
+            <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);">${specRange}</td>
             <td style="font-family:monospace;font-weight:600;font-size:13px;color:#1e293b;">${esc(r.value || '—')} ${isQuant?esc(r.unit||''):''}</td>
             <td><span class="badge badge-red badge-sm">不合格</span>${r.overridden?'<span class="badge badge-gray badge-sm" style="margin-left:4px;">人工改判</span>':''}</td>
           </tr>`;
@@ -2208,7 +2572,7 @@ const InspectionBatch = {
       </div>
 
       <div style="padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid #eef1f4;">
-        <div style="font-size:13px;font-weight:700;color:#1f2937;padding-left:10px;border-left:3px solid #1E3A5F;line-height:1.3;margin-bottom:10px;">检验结果判定 <span style="font-size:11px;color:var(--text-muted);font-weight:400;">（录入时已自动判定并保存，此处不再重评）</span></div>
+        <div style="font-size:13px;font-weight:700;color:#1f2937;padding-left:10px;border-left:3px solid #1E3A5F;line-height:1.3;margin-bottom:10px;">检验结果判定 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（录入时已自动判定并保存，此处不再重评）</span></div>
         ${resultsTableHtml}
       </div>
 
@@ -2399,28 +2763,5 @@ if (window.QueryVariant) {
     textFields: ['ibMaterial', 'ibSapBatch'],
     labels: { ibFactory: '工厂', ibMaterial: '物料编码', ibSapBatch: 'SAP批次号', ibStatus: '状态' },
     onApply: function () { InspectionBatch.search(); }
-  });
-}
-
-// 列偏好注册（2026-12-07）
-if (window.ColumnPrefs) {
-  ColumnPrefs.register('inspection-batch', {
-    name: '检验批管理', wrapper: 'ibTableWrapper',
-    cols: [
-      { key: 'seq', i: 1, label: '序号' },
-      { key: 'batchNo', i: 2, label: '检验批号', locked: true },
-      { key: 'inspType', i: 3, label: '检验类型' },
-      { key: 'sourceDoc', i: 4, label: '来源单据' },
-      { key: 'study', i: 5, label: '关联研究' },
-      { key: 'materialCode', i: 6, label: '物料编码' },
-      { key: 'materialName', i: 7, label: '物料名称' },
-      { key: 'qty', i: 8, label: '数量' },
-      { key: 'status', i: 9, label: '状态' },
-      { key: 'plant', i: 10, label: '工厂' },
-      { key: 'createBy', i: 11, label: '创建人' },
-      { key: 'createTime', i: 12, label: '创建时间' },
-      { key: 'ops', i: 13, label: '操作', locked: true }
-    ],
-    defaultHidden: ['seq', 'sourceDoc']
   });
 }

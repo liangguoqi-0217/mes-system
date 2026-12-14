@@ -242,8 +242,8 @@ const EquipmentInstall = {
             <div><div style="font-size:16px;font-weight:700;">${isView ? '查看单据' : (this.formId && installDocsData.find(x => x.id === this.formId) ? '编辑单据' : '新增单据')}</div><div style="font-size:12px;opacity:0.8;">单据编号：${esc(d.docNo)}  ${stateBdg}</div></div>
           </div>
           <div style="display:flex;gap:6px;">
-            ${isView ? `<button class="btn btn-warning btn-sm" onclick="EquipmentInstall.editDoc('${d.id}')">✏️ 编辑</button>` : ''}
-            <button class="btn btn-sm" style="background:rgba(255,255,255,0.15);color:white;border:none;" onclick="EquipmentInstall.showLog('${d.id}')">📋 日志</button>
+            ${isView ? `<button class="btn btn-warning btn-sm" onclick="EquipmentInstall.editDoc('${d.id}')">${icon('edit', 15)} 编辑</button>` : ''}
+            <button class="btn btn-sm" style="background:rgba(255,255,255,0.15);color:white;border:none;" onclick="EquipmentInstall.showLog('${d.id}')">${icon('fileText', 15)} 日志</button>
           </div>
         </div>
 
@@ -253,7 +253,7 @@ const EquipmentInstall = {
 
             <\x2d\x2d 1. 头部基础信息区 -->
             <div style="background:white;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);">
-              <div class="form-section-title">📋 基础信息</div>
+              <div class="form-section-title">${icon('fileText', 15)} 基础信息</div>
               <div class="form-grid">
                 <div class="form-group"><label>单据编号</label><div style="padding:9px 12px;background:#f9fafb;border:1px solid var(--border);border-radius:4px;font-size:13px;color:var(--text-secondary);">${esc(d.docNo)}</div></div>
                 <div class="form-group"><label>单据类型 <span class="req">*</span></label>${sel(d.docType, installDocTypeOptions, 'docType')}</div>
@@ -277,7 +277,7 @@ const EquipmentInstall = {
 
             <\x2d\x2d 2. 开箱 & 质量验收区 -->
             <div style="background:white;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);">
-              <div class="form-section-title" style="border-bottom-color:#ef4444;">🔍 开箱 & 质量验收（GMP重点）</div>
+              <div class="form-section-title" style="border-bottom-color:#ef4444;">${icon('search', 15)} 开箱 & 质量验收（GMP重点）</div>
               <div class="form-grid">
                 <div class="form-group"><label>外包装检查 <span class="req">*</span></label>${sel(d.packageCheck, installPackageCheckOptions, 'packageCheck')}</div>
                 <div class="form-group full"><label>包装问题描述</label>${inp(d.packageCheckNote, 'placeholder="如外包装破损、受潮等"', 'packageCheckNote')}</div>
@@ -297,7 +297,7 @@ const EquipmentInstall = {
 
             <\x2d\x2d 3. 安装调试区 -->
             <div style="background:white;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);">
-              <div class="form-section-title" style="border-bottom-color:#3B82F6;">🔧 安装调试信息</div>
+              <div class="form-section-title" style="border-bottom-color:#3B82F6;">${icon('wrench', 15)} 安装调试信息</div>
               <div class="form-grid">
                 <div class="form-group"><label>安装位置</label>${inp(d.installLocationName||d.installLocation, 'placeholder="弹窗选择功能位置"', 'installLocationName')}</div>
                 <div class="form-group"><label>归属工作中心</label>${inp(d.workCenterName||d.workCenter, 'placeholder="下拉选择工作中心"', 'workCenterName')}</div>
@@ -314,7 +314,7 @@ const EquipmentInstall = {
 
             <\x2d\x2d 4. 资产移交区 -->
             <div style="background:white;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);">
-              <div class="form-section-title" style="border-bottom-color:#10B981;">📦 资产移交信息</div>
+              <div class="form-section-title" style="border-bottom-color:#10B981;">${icon('package', 15)} 资产移交信息</div>
               <div class="form-grid">
                 <div class="form-group"><label>接收车间</label>${inp(d.recvDept, '', 'recvDept')}</div>
                 <div class="form-group"><label>接收负责人</label>${inp(d.recvPerson, '', 'recvPerson')}</div>
@@ -328,13 +328,13 @@ const EquipmentInstall = {
 
             <\x2d\x2d 5. 附件 & 备注区 -->
             <div style="background:white;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);">
-              <div class="form-section-title" style="border-bottom-color:#8b5cf6;">📎 附件 & 备注</div>
+              <div class="form-section-title" style="border-bottom-color:#8b5cf6;">${icon('paperclip', 15)} 附件 & 备注</div>
               <div style="margin-bottom:16px;">
                 <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text);">附件上传（GMP强制归档）</div>
                 ${isView ? 
                   `<div style="font-size:13px;color:var(--text-muted);padding:12px;border:1px dashed var(--border);border-radius:6px;text-align:center;">暂无附件</div>`
                   : `<div style="border:2px dashed var(--border);border-radius:8px;padding:24px;text-align:center;color:var(--text-muted);cursor:pointer;" onclick="toast('附件上传功能开发中')">
-                    <div style="font-size:32px;margin-bottom:8px;">📤</div>
+                    <div style="font-size:32px;margin-bottom:8px;">${icon('upload', 40)}</div>
                     <div style="font-size:13px;">点击或拖拽上传</div>
                     <div style="font-size:11px;margin-top:4px;">支持：送货单、合格证、说明书、图纸、验收报告、检测证书</div>
                   </div>`
@@ -354,9 +354,9 @@ const EquipmentInstall = {
           </div>
           <div style="display:flex;gap:8px;">
             ${isView ? '' : `
-              ${(d.status === 'draft' || d.status === 'accept_rejected' || d.status === 'pending_rectify') ? `<button class="btn btn-primary" onclick="EquipmentInstall.submitAccept()">📋 提交验收</button>` : ''}
-              ${d.status === 'pending_accept' ? `<button class="btn btn-primary" onclick="EquipmentInstall.submitHandover()">📦 提交移交</button>` : ''}
-              ${d.status === 'pending_handover' ? `<button class="btn btn-success" onclick="EquipmentInstall.completeHandover()">✅ 确认移交完成</button>` : ''}
+              ${(d.status === 'draft' || d.status === 'accept_rejected' || d.status === 'pending_rectify') ? `<button class="btn btn-primary" onclick="EquipmentInstall.submitAccept()">${icon('fileText', 15)} 提交验收</button>` : ''}
+              ${d.status === 'pending_accept' ? `<button class="btn btn-primary" onclick="EquipmentInstall.submitHandover()">${icon('package', 15)} 提交移交</button>` : ''}
+              ${d.status === 'pending_handover' ? `<button class="btn btn-success" onclick="EquipmentInstall.completeHandover()">${icon('checkCircle', 15)} 确认移交完成</button>` : ''}
               ${(d.status === 'pending_accept' || d.status === 'pending_handover') ? `<button class="btn btn-warning" onclick="EquipmentInstall.withdrawDoc('${d.id}')">↩ 撤回</button>` : ''}
               ${(d.status === 'draft' || d.status === 'accept_rejected') ? `<button class="btn btn-outline" style="color:var(--danger);" onclick="EquipmentInstall.cancelDoc('${d.id}')">作废</button>` : ''}
             `}

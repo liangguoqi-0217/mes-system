@@ -8,7 +8,7 @@ const App = {
   // 新目录结构（方案G）：左侧竖排一级 + hover展开面板（二级分组+三级功能入口）
   menu: [
     {
-      id:'production-management', label:'生产管理', icon:'⚙️',
+      id:'production-management', label:'生产管理', icon:'settings',
       groups: [
         {
           title:'成本对象', items: [
@@ -26,12 +26,21 @@ const App = {
       ]
     },
     {
-      id:'quality-management', label:'质量管理', icon:'✅',
-      // 2026-12-04（Claude 评审）：按使用频率重排——业务办理在前，主数据放最后；
-      // 2026-12-05：按用户确认的目录命名调整——检验与异常 / 留样 / 稳定性 / 质量主数据；
-      // 年度考察计划在上、稳定性研究在下（两项不合并，保持先后）；SAP 术语（主检验特性/检验方法/检验计划）保留
-      // 检验批管理是所有检验批（含稳定性批）唯一办理入口
+      id:'quality-management', label:'质量管理', icon:'checkCircle',
+      // 2026-12-14：按用户要求把「质量主数据」放回第一列；其后依次为 检验与异常 / 留样 / 稳定性。
+      // 目录命名沿用用户确认结果；年度考察计划在上、稳定性研究在下（两项不合并，保持先后）；
+      // SAP 术语（主检验特性/检验方法/检验计划）保留；检验批管理是所有检验批（含稳定性批）唯一办理入口
       groups: [
+        {
+          title:'质量主数据', items: [
+            { id:'defect-code', label:'质量目录', route:'defect-code' },
+            { id:'inspection-char', label:'主检验特性', route:'inspection-char' },
+            { id:'inspection-method', label:'检验方法', route:'inspection-method' },
+            { id:'sampling-procedure', label:'取样程序', route:'sampling-procedure', pageObj:'SamplingProcedure' },
+            { id:'inspection-plan', label:'检验计划', route:'inspection-plan' },
+            { id:'retention-rule', label:'留样规则', route:'retention-rule', pageObj:'RetentionRule' }
+          ]
+        },
         {
           title:'检验与异常', items: [
             { id:'inspection-batch', label:'检验批管理', route:'inspection-batch' },
@@ -50,21 +59,11 @@ const App = {
             { id:'stability-data', label:'稳定性趋势', route:'stability-data' },
             { id:'stability-boxes', label:'稳定性箱台账', route:'stability-boxes', pageObj:'StabilityBoxes' }
           ]
-        },
-        {
-          title:'质量主数据', items: [
-            { id:'defect-code', label:'质量目录', route:'defect-code' },
-            { id:'inspection-char', label:'主检验特性', route:'inspection-char' },
-            { id:'inspection-method', label:'检验方法', route:'inspection-method' },
-            { id:'sampling-procedure', label:'取样程序', route:'sampling-procedure', pageObj:'SamplingProcedure' },
-            { id:'inspection-plan', label:'检验计划', route:'inspection-plan' },
-            { id:'retention-rule', label:'留样规则', route:'retention-rule', pageObj:'RetentionRule' }
-          ]
         }
       ]
     },
     {
-      id:'device-management', label:'设备管理', icon:'🔧',
+      id:'device-management', label:'设备管理', icon:'wrench',
       groups: [
         {
           title:'设备主数据', items: [
@@ -103,7 +102,7 @@ const App = {
       ]
     },
     {
-      id:'purchase-demand', label:'库存管理', icon:'📦',
+      id:'purchase-demand', label:'库存管理', icon:'package',
       groups: [
         {
           title:'物料主数据', items: [
@@ -139,7 +138,7 @@ const App = {
       ]
     },
     {
-      id:'regulatory-intelligence', label:'法规情报', icon:'📜',
+      id:'regulatory-intelligence', label:'法规情报', icon:'fileText',
       groups: [
         {
           title:'法规动态', items: [
@@ -149,7 +148,7 @@ const App = {
       ]
     },
     {
-      id:'system-management', label:'系统管理', icon:'🛠', adminOnly:true,
+      id:'system-management', label:'系统管理', icon:'settings', adminOnly:true,
       groups: [
         {
           title:'定时JOB', items: [
@@ -159,7 +158,7 @@ const App = {
       ]
     },
     {
-      id:'miniapp-mgmt', label:'小程序管理', icon:'📱',
+      id:'miniapp-mgmt', label:'小程序管理', icon:'phone',
       groups: [
         {
           title:'小程序管理', items: [
@@ -241,7 +240,7 @@ const App = {
     return `
       <div style="min-height:calc(100vh - 96px);display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;">
         <div style="text-align:center;padding:40px;">
-          <div style="font-size:48px;margin-bottom:16px;">🔒</div>
+          <div style="margin-bottom:16px;color:#94a3b8;">${icon('lock', 40)}</div>
           <div style="font-size:18px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">无访问权限</div>
           <div style="font-size:13px;color:var(--text-muted);">${esc(label || '')} 仅对系统管理员开放，请联系管理员。</div>
         </div>
@@ -327,11 +326,11 @@ const App = {
   setupTopbarButtons() {
     // Notification
     this.notifications = [
-      { id:1, type:'warn', icon:'⚠', title:'CNC控制柜接线端子松动', desc:'紧急安全隐患需立即处理', time:'2026-06-01 10:30', read:false },
-      { id:2, type:'info', icon:'📋', title:'6月预防性工单已生成', desc:'CNC加工中心月度润滑保养工单待派工', time:'2026-06-01 08:00', read:false },
-      { id:3, type:'success',icon:'✓', title:'包装机维修工单已关闭', desc:'验收合格，包装线已恢复正常生产', time:'2026-05-22 16:30', read:false },
-      { id:4, type:'info', icon:'📦', title:'入库单已过账', desc:'密封垫SP-SEAL-010入库10个已记账', time:'2026-05-22 09:15', read:true },
-      { id:5, type:'danger',icon:'🔴',title:'纯化水泵变频器故障', desc:'1#变频器F007过载报警，已切换至2#单泵运行', time:'2026-05-27 10:00', read:true },
+      { id:1, type:'warn', icon:icon('alert',16), title:'CNC控制柜接线端子松动', desc:'紧急安全隐患需立即处理', time:'2026-06-01 10:30', read:false },
+      { id:2, type:'info', icon:icon('fileText',16), title:'6月预防性工单已生成', desc:'CNC加工中心月度润滑保养工单待派工', time:'2026-06-01 08:00', read:false },
+      { id:3, type:'success',icon:icon('checkCircle',16), title:'包装机维修工单已关闭', desc:'验收合格，包装线已恢复正常生产', time:'2026-05-22 16:30', read:false },
+      { id:4, type:'info', icon:icon('package',16), title:'入库单已过账', desc:'密封垫SP-SEAL-010入库10个已记账', time:'2026-05-22 09:15', read:true },
+      { id:5, type:'danger',icon:icon('alert',16),title:'纯化水泵变频器故障', desc:'1#变频器F007过载报警，已切换至2#单泵运行', time:'2026-05-27 10:00', read:true },
     ];
     this._activeDropdown = null;
 
@@ -439,7 +438,7 @@ const App = {
   _renderNotifyList() {
     const container = document.getElementById('notifyList');
     if (!this.notifications.length) {
-      container.innerHTML = '<div class="notify-empty">📭 暂无通知</div>';
+      container.innerHTML = `<div class="notify-empty">${icon('inbox', 28)}<div style="margin-top:8px;">暂无通知</div></div>`;
       return;
     }
     container.innerHTML = this.notifications.map(n => `
@@ -892,7 +891,7 @@ const App = {
     return `
       <div style="min-height:calc(100vh - 96px);display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff1f2;border-radius:12px;">
         <div style="text-align:center;padding:40px;max-width:700px;">
-          <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+          <div style="margin-bottom:16px;color:#dc2626;">${icon('alert', 40)}</div>
           <div style="font-size:20px;font-weight:700;color:#dc2626;margin-bottom:8px;">页面加载失败</div>
           <div style="font-size:14px;color:#991b1b;margin-bottom:4px;">路由: ${esc(route || label || '未知')}</div>
           <div style="font-size:12px;color:#7f1d1d;background:#fecaca;border-radius:6px;padding:12px;margin-top:12px;text-align:left;font-family:monospace;max-height:200px;overflow:auto;">${esc(error.message || String(error))}</div>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>检验计划弹窗布局 · 4 种方案对比</title>
+<style>
+  :root{--navy:#1E3A5F;--navy2:#2d5180;--bg:#f8fafc;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--soft:#f1f5f9}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:#eef1f4;color:var(--text);font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;font-size:13px}
+  .wrap{max-width:1280px;margin:0 auto}
+  .page-h{display:flex;align-items:baseline;gap:14px;margin-bottom:18px}
+  .page-h h1{font-size:20px;margin:0;color:var(--navy)}
+  .page-h span{color:var(--muted)}
+  .opt{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:26px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .opt-h{padding:13px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#fbfcfd}
+  .opt-h b{font-size:15px;color:var(--navy)}
+  .opt-h em{font-style:normal;font-size:12px;color:var(--muted)}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#e8eef5;color:var(--navy);margin-left:8px}
+  .modal{margin:16px 18px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .modal-h{padding:11px 16px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600}
+  .modal-h small{font-weight:400;opacity:.8}
+  .modal-b{padding:14px 16px;background:#fff}
+  .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .bar b{font-size:13px}
+  .bar span{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--text)}
+  .btn:hover{background:var(--soft)}
+  .grid{display:grid;gap:10px 14px}
+  .g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+  .f label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+  .f input,.f select{width:100%;height:30px;border:1px solid var(--line);border-radius:5px;background:#fff;padding:0 8px;font-size:12px;color:var(--text)}
+  .f input[readonly]{background:var(--soft);color:var(--muted)}
+  .badge{display:inline-block;padding:1px 6px;border-radius:8px;font-size:10px;background:#e8eef5;color:var(--navy)}
+  .badge.q{background:#eef2ff;color:#4338ca}
+  .divider{height:1px;background:var(--line);margin:12px 0}
+  /* 方案1 左列表右详情 */
+  .lr{display:grid;grid-template-columns:270px 1fr;min-height:400px}
+  .lr-list{border-right:1px solid var(--line);background:#fbfcfd;padding:10px}
+  .lr-item{padding:10px 11px;border:1px solid transparent;border-radius:6px;cursor:pointer;margin-bottom:6px;background:#fff}
+  .lr-item:hover{border-color:#cbd5e1}
+  .lr-item.on{border-color:var(--navy);background:#f0f5fa}
+  .lr-item .n{font-weight:600;margin-bottom:5px}
+  .lr-item .s{font-size:11px;color:var(--muted)}
+  .lr-detail{padding:4px 4px 4px 16px}
+  /* 方案2 手风琴 */
+  .acc-item{border:1px solid var(--line);border-radius:6px;margin-bottom:8px;overflow:hidden}
+  .acc-sum{padding:10px 12px;background:#fbfcfd;cursor:pointer;display:flex;align-items:center;gap:10px}
+  .acc-sum:hover{background:var(--soft)}
+  .acc-sum .n{font-weight:600;min-width:100px}
+  .acc-sum .d{color:var(--muted);font-size:11px}
+  .acc-sum .arw{margin-left:auto;color:var(--muted)}
+  .acc-body{padding:12px;border-top:1px solid var(--line);display:none}
+  .acc-item.open .acc-body{display:block}
+  /* 方案3 标签页 */
+  .tabs{display:flex;border-bottom:1px solid var(--line);gap:4px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{padding:8px 13px;border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;background:var(--soft);font-size:12px;color:var(--muted)}
+  .tab.on{background:#fff;border-color:var(--line);color:var(--navy);font-weight:600}
+  .pane{display:none}.pane.on{display:block}
+  /* 方案4 表格 */
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--soft);font-weight:600;color:var(--muted)}
+  tr.main-row{cursor:pointer}tr.main-row:hover{background:#fbfcfd}
+  tr.detail-row td{background:#fbfcfd}
+  .hide{display:none}
+  .note{font-size:11px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-h"><h1>检验计划弹窗 · 4 种布局方案</h1><span>同一工序假设有 4 个 MIC，点击各方案内的条目体验切换</span></div>
+  <div id="app"></div>
+</div>
+<script>
+const MICS = [
+  {id:'m1',name:'pH值',type:'定量',method:'2001-METHOD-0002 · pH值测定法',prog:'2001-SPC-01',unit:'pH',dec:'2',up:'7.0',low:'5.0',mode:'汇总记录（一格）',size:'—',point:'—'},
+  {id:'m2',name:'干燥失重',type:'定量',method:'2002-METHOD-0001 · 干燥失重法',prog:'2001-SPC-01',unit:'%',dec:'2',up:'5.0',low:'0',mode:'单值记录（按样本量）',size:'5',point:'—'},
+  {id:'m3',name:'外观',type:'定性',method:'2001-METHOD-0003 · 目视检查法',prog:'2001-SPC-02',unit:'',dec:'',up:'',low:'',mode:'检验点 / 按件成套',size:'—',point:'内部批号 + 样品序号'},
+  {id:'m4',name:'颜色',type:'定性',method:'2001-METHOD-0004 · 目视比色法',prog:'2001-SPC-02',unit:'',dec:'',up:'',low:'',mode:'检验点 / 按件成套',size:'—',point:'内部批号 + 样品序号'}
+];
+const PROGS = [['2001-SPC-01','原辅料取样程序'],['2001-SPC-02','成品口服液取样程序'],['2001-SPC-03','微生物限度取样程序'],['2002-SPC-01','验证取样程序（混合均一性）']];
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function opts(list,cur){return list.map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');}
+function formHtml(p,m){
+  const quant = m.type==='定量';
+  const spec = quant
+    ? `<div class="grid g4">
+        <div class="f"><label>计量单位</label><input value="${esc(m.unit)}"></div>
+        <div class="f"><label>小数位数</label><input value="${esc(m.dec)}"></div>
+        <div class="f"><label>上规格限</label><input value="${esc(m.up)}"></div>
+        <div class="f"><label>下规格限</label><input value="${esc(m.low)}"></div>
+      </div>`
+    : `<div class="grid g2">
+        <div class="f"><label>定性代码组</label><input value="CG001-外观缺陷"></div>
+        <div class="f"><label>默认代码</label><input value="合格"></div>
+      </div>`;
+  return `<div class="grid g2">
+      <div class="f"><label>主检验特性（MIC）</label><select>${opts([['m1','2001-MIC-001 · pH值'],['m2','2001-MIC-002 · 干燥失重'],['m3','2001-MIC-003 · 外观'],['m4','2001-MIC-004 · 颜色']],m.id)}</select></div>
+      <div class="f"><label>检验方法</label><input value="${esc(m.method)}"></div>
+    </div>
+    <div class="grid g2" style="margin-top:10px;">
+      <div class="f"><label>取样程序（在检验计划维护）</label><select>${opts(PROGS,m.prog)}</select></div>
+      <div class="f"><label>记录方式</label><select>${opts([['s','汇总记录（一格）'],['v','单值记录（按样本量）'],['p','检验点 / 按件成套']],m.mode==='汇总记录（一格）'?'s':m.mode==='单值记录（按样本量）'?'v':'p')}</select></div>
+    </div>
+    <div class="divider"></div>
+    ${spec}
+    <div class="grid g4" style="margin-top:10px;">
+      <div class="f"><label>样本量（单值）</label><input value="${esc(m.size)}"></div>
+      <div class="f" style="grid-column:span 3;"><label>检验点来源</label><input readonly value="${esc(m.point==='—'?'由取样时录入的样品件数自动生成，不在此维护':m.point)}"></div>
+    </div>`;
+}
+function modalHead(title){return `<div class="modal-h"><span>${esc(title)}</span><small>0010 理化与外观检验 · 检验特性（4项）</small></div>`;}
+function shell(id,title,desc,body){
+  return `<section class="opt"><div class="opt-h"><div><b>${esc(title)}</b><span class="tag">方案</span></div><em>${esc(desc)}</em></div><div class="modal">${modalHead('编辑检验计划')}<div class="modal-b">${body}</div></div></section>`;
+}
+function render(){
+  // 方案1：左列表 + 右详情
+  const lr = `<div class="lr"><div class="lr-list">${MICS.map((m,i)=>`<div class="lr-item ${i===0?'on':''}" data-i="${i}"><div class="n">${esc(m.name)} <span class="badge ${m.type==='定性'?'q':''}">${m.type}</span></div><div class="s">${esc(m.prog)} · ${esc(m.mode)}</div></div>`).join('')}</div><div class="lr-detail" id="lrDetail">${formHtml('lr',MICS[0])}</div></div>`;
+  // 方案2：手风琴
+  const ac = MICS.map((m,i)=>`<div class="acc-item ${i===0?'open':''}"><div class="acc-sum" data-i="${i}"><span class="n">${esc(m.name)} <span class="badge ${m.type==='定性'?'q':''}">${m.type}</span></span><span class="d">${esc(m.method)} · ${esc(m.prog)} · ${esc(m.mode)}</span><span class="arw">▾</span></div><div class="acc-body">${formHtml('ac'+i,m)}</div></div>`).join('');
+  // 方案3：标签页
+  const tb = `<div class="tabs">${MICS.map((m,i)=>`<div class="tab ${i===0?'on':''}" data-i="${i}">${esc(m.name)} <span class="badge ${m.type==='定性'?'q':''}">${m.type}</span></div>`).join('')}</div>${MICS.map((m,i)=>`<div class="pane ${i===0?'on':''}" data-i="${i}">${formHtml('tb'+i,m)}</div>`).join('')}`;
+  // 方案4：紧凑表格 + 行内展开
+  const rows = MICS.map((m,i)=>`<tr class="main-row" data-i="${i}"><td>${esc(m.name)} <span class="badge ${m.type==='定性'?'q':''}">${m.type}</span></td><td>${esc(m.method)}</td><td>${esc(m.prog)}</td><td>${esc(m.mode)}</td><td>${esc(m.up)}~${esc(m.low)}</td><td>▾</td></tr><tr class="detail-row hide" data-d="${i}"><td colspan="6">${formHtml('tb4'+i,m)}</td></tr>`).join('');
+  const tbl = `<table><thead><tr><th style="width:130px;">MIC</th><th>检验方法</th><th style="width:150px;">取样程序</th><th style="width:150px;">记录方式</th><th style="width:90px;">规格</th><th style="width:30px;"></th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('app').innerHTML =
+    shell('1','方案一：左列表 + 右详情','点左侧 MIC 切换，右侧只显示一条的完整表单',
+      `<div class="bar"><b>检验特性（4项）</b><span class="btn">+ 添加</span></div>`+lr) +
+    shell('2','方案二：折叠手风琴','默认只展开当前一条，其余收成一行摘要',
+      `<div class="bar"><b>检验特性（4项）</b><span class="btn">+ 添加</span></div>`+ac) +
+    shell('3','方案三：顶部标签页','每个 MIC 一个 Tab，点标签切换表单',
+      `<div class="bar"><b>检验特性（4项）</b><span class="btn">+ 添加</span></div>`+tb) +
+    shell('4','方案四：紧凑表格 + 行内展开','一行一个 MIC，点行展开该条完整字段',
+      `<div class="bar"><b>检验特性（4项）</b><span class="btn">+ 添加</span></div>`+tbl) +
+    `<div class="note">以上为布局示意稿：字段内容取自现有原型，交互可点击体验；确定方案后再落到 V3/js/pages/inspection-plan.js 并重新打包单文件。</div>`;
+  // 方案1
+  document.querySelectorAll('.lr-item').forEach(el=>el.addEventListener('click',()=>{
+    document.querySelectorAll('.lr-item').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    document.getElementById('lrDetail').innerHTML = formHtml('lr',MICS[+el.dataset.i]);
+  }));
+  // 方案2
+  document.querySelectorAll('.acc-sum').forEach(el=>el.addEventListener('click',()=>{
+    const item=el.parentNode, open=item.classList.contains('open');
+    document.querySelectorAll('.acc-item').forEach(x=>x.classList.remove('open'));
+    if(!open) item.classList.add('open');
+  }));
+  // 方案3
+  document.querySelectorAll('.tab').forEach(el=>el.addEventListener('click',()=>{
+    const i=el.dataset.i;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+    el.classList.add('on');
+    document.querySelector(`.pane[data-i="${i}"]`).classList.add('on');
+  }));
+  // 方案4
+  document.querySelectorAll('tr.main-row').forEach(el=>el.addEventListener('click',()=>{
+    const i=el.dataset.i, d=document.querySelector(`tr.detail-row[data-d="${i}"]`);
+    d.classList.toggle('hide');
+  }));
+}
+render();
+</script>
+</body>
+</html>

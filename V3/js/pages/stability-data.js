@@ -148,7 +148,7 @@ const StabilityData = {
           <div style="display:flex;gap:10px;">
             ${isBoxPage ? '' : `
             <button class="btn btn-sm" style="background:#fff;color:var(--primary);border:1px solid #fff;font-weight:600;"
-              onclick="StabilityData.openTrend()">📈 趋势图</button>
+              onclick="StabilityData.openTrend()">${icon('trendingUp', 14)} 趋势图</button>
             <button class="btn btn-sm" style="background:#fff;color:var(--primary);border:1px solid #fff;font-weight:600;"
               onclick="StabilityData.openReportCreate()">+ 生成报告</button>`}
           </div>
@@ -337,7 +337,7 @@ const StabilityData = {
 
     el.innerHTML = `
       <div style="padding:14px 24px 4px;font-weight:700;font-size:13px;">稳定性箱</div>
-      <table class="data-table" style="min-width:1200px;">
+      <table class="data-table qm-list" style="min-width:1200px;">
         <thead><tr>
           <th style="width:130px;">箱号</th>
           <th style="width:160px;">设定条件</th>
@@ -357,7 +357,7 @@ const StabilityData = {
             <td style="font-size:12px;">${c.capacity} / ${used}</td>
             <td><div style="background:#e2e8f0;border-radius:4px;height:8px;width:100px;">
               <div style="background:${pct > 85 ? '#dc2626' : '#2563eb'};height:8px;border-radius:4px;width:${pct}%;"></div>
-            </div><span style="font-size:11px;color:var(--text-muted);">${pct}%</span></td>
+            </div><span style="font-size:12px;color:var(--text-muted);">${pct}%</span></td>
             <td><span class="badge ${m.badge}">${esc(m.name)}</span></td>
             <td style="font-size:12px;">${esc(c.lastCheck)}</td>
             <td style="font-size:12px;">${esc(c.remark || '—')}</td>
@@ -367,7 +367,7 @@ const StabilityData = {
       <div style="display:flex;align-items:center;gap:12px;padding:18px 24px 4px;">
         <span style="font-weight:700;font-size:13px;">样品出入箱流水</span>
       </div>
-      <table class="data-table" style="min-width:1200px;">
+      <table class="data-table qm-list" style="min-width:1200px;">
         <thead><tr>
           <th style="width:150px;">时间</th>
           <th style="width:110px;">类型</th>
@@ -416,7 +416,7 @@ const StabilityData = {
       : v === 'OOT' ? '<span class="badge badge-yellow">OOT</span>'
       : v === 'OOS' ? '<span class="badge badge-red">OOS</span>' : '—';
 
-    el.innerHTML = `<table class="data-table" style="min-width:1820px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1820px;">
       <thead><tr>
         <th style="width:140px;">考察编号</th>
         <th style="width:150px;">条件</th>
@@ -435,7 +435,7 @@ const StabilityData = {
         <td style="font-size:12px;">${esc(this.condName[r.cond])}</td>
         <td style="font-size:12px;">${r.point} 月</td>
         <td style="font-size:12px;">${esc(r.actualDate)}</td>
-        <td style="font-family:monospace;font-size:11px;">${esc(r.inspBatch)}</td>
+        <td style="font-family:monospace;font-size:12px;">${esc(r.inspBatch)}</td>
         <td style="font-size:12px;">${cell(r.assay, Number(r.assay) < 95 || Number(r.assay) > 105)}</td>
         <td style="font-size:12px;">${cell(r.related, Number(r.related) > 1.0)}</td>
         <td style="font-size:12px;">${cell(r.moisture, Number(r.moisture) > 5.0)}</td>
@@ -594,7 +594,7 @@ const StabilityData = {
     const el = document.getElementById('sdTableWrapper');
     if (!el) return;
 
-    el.innerHTML = `<table class="data-table" style="min-width:1560px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1560px;">
       <thead><tr>
         <th style="width:140px;">报告编号</th>
         <th style="width:130px;">报告类型</th>
@@ -611,10 +611,10 @@ const StabilityData = {
         <td><span class="badge ${this.reportTypeMeta[r.type].badge}">${esc(this.reportTypeMeta[r.type].name)}</span></td>
         <td style="font-size:12.5px;">${esc(r.title)}</td>
         <td style="font-family:monospace;font-size:12px;">${r.type === 'GROUP'
-          ? `${esc(r.protocolNo || '—')}<div style="font-family:inherit;font-size:11px;color:var(--text-muted);">${(r.studyNos || []).length} 批并列</div>`
+          ? `${esc(r.protocolNo || '—')}<div style="font-family:inherit;font-size:12px;color:var(--text-muted);">${(r.studyNos || []).length} 批并列</div>`
           : esc(r.studyNo)}</td>
         <td style="font-size:12px;">${esc(r.period)}</td>
-        <td style="font-size:12px;">${esc(r.by)}<div style="color:var(--text-muted);font-size:11px;">${esc(r.time)}</div></td>
+        <td style="font-size:12px;">${esc(r.by)}<div style="color:var(--text-muted);font-size:12px;">${esc(r.time)}</div></td>
         <td><span class="badge ${this.reportStatusMeta[r.status].badge}">${esc(this.reportStatusMeta[r.status].name)}</span></td>
         <td style="font-size:12px;">${esc(r.conclusion || '—')}</td>
         <td><div class="table-actions">
@@ -691,7 +691,7 @@ const StabilityData = {
     const headCells = months.map(m => `<th style="width:92px;">${m} 月</th>`).join('');
     const bodyRows = rows.map(row => `<tr>
         <td style="font-size:12px;">第 ${P.batchIndex(row.s)} 批
-          <div style="font-family:monospace;font-size:11px;color:var(--text-muted);">${esc(row.s.batchNo || row.s.no)}</div></td>
+          <div style="font-family:monospace;font-size:12px;color:var(--text-muted);">${esc(row.s.batchNo || row.s.no)}</div></td>
         <td style="font-size:12px;">${esc(P.condName(row.c.code))}</td>
         ${months.map(m => {
           const x = row.pts.find(p => p.point === m);
@@ -699,7 +699,7 @@ const StabilityData = {
           const v = x[item];
           const bad = x.verdict === 'OOT' || x.verdict === 'OOS';
           return `<td style="font-size:12px;${bad ? 'color:#dc2626;font-weight:600;' : ''}">${esc(v == null || v === '' ? '—' : v)}
-            ${bad ? `<div style="font-size:11px;">${esc(x.verdict)}</div>` : ''}</td>`;
+            ${bad ? `<div style="font-size:12px;">${esc(x.verdict)}</div>` : ''}</td>`;
         }).join('')}
       </tr>`).join('');
 
@@ -802,7 +802,7 @@ const StabilityData = {
         ${list.map(s => `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;background:#f8fafc;cursor:pointer;">
           <input type="checkbox" id="rpB_${s.id}" checked>
           第 ${P.batchIndex(s)} 批 · ${esc(s.batchNo || s.no)}
-          <span style="color:var(--text-muted);font-size:11px;">${esc(s.startDate)}</span>
+          <span style="color:var(--text-muted);font-size:12px;">${esc(s.startDate)}</span>
         </label>`).join('')}
       </div>`;
   },

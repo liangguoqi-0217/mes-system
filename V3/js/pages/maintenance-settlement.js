@@ -119,7 +119,7 @@ const MfSettlement = {
 
         <\x2d\x2d 结算结论 -->
         <div style="margin-top:16px;padding:16px;border:2px solid ${isClosed?'var(--success)':'var(--warning)'};border-radius:8px;background:${isClosed?'#f0fdf4':'#fffbeb'};">
-          <div style="font-size:15px;font-weight:700;color:${isClosed?'var(--success)':'var(--warning)'};">${isClosed?'✅ 已结算关闭':'⏳ 待结算'}</div>
+          <div style="font-size:15px;font-weight:700;color:${isClosed?'var(--success)':'var(--warning)'};">${isClosed?icon('checkCircle', 15)+' 已结算关闭':'待结算'}</div>
           <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
             <div>备件费: <strong>¥${(s.actualMaterialCost||0).toLocaleString()}</strong></div>
             <div>人工费: <strong>¥${((s.actualHours||0)*80).toLocaleString()}</strong> <span style="font-size:11px;color:var(--text-muted);">(¥80/h)</span></div>

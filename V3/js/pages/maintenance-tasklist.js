@@ -152,10 +152,10 @@ const MaintenanceTasklist = {
 
     const bodyHtml = `
       <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0;" id="tlViewTabs">
-        <div class="tab ${this._viewActiveTab==='header'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('header')" style="margin-bottom:-2px;">📋 抬头数据</div>
-        <div class="tab ${this._viewActiveTab==='operations'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('operations')" style="margin-bottom:-2px;">🔧 工序列表</div>
-        <div class="tab ${this._viewActiveTab==='components'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('components')" style="margin-bottom:-2px;">📦 物料组件</div>
-        <div class="tab ${this._viewActiveTab==='tools'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('tools')" style="margin-bottom:-2px;">🛠 工具/工装</div>
+        <div class="tab ${this._viewActiveTab==='header'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('header')" style="margin-bottom:-2px;">${icon('fileText', 15)} 抬头数据</div>
+        <div class="tab ${this._viewActiveTab==='operations'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('operations')" style="margin-bottom:-2px;">${icon('wrench', 15)} 工序列表</div>
+        <div class="tab ${this._viewActiveTab==='components'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('components')" style="margin-bottom:-2px;">${icon('package', 15)} 物料组件</div>
+        <div class="tab ${this._viewActiveTab==='tools'?'active':''}" onclick="MaintenanceTasklist._switchViewTab('tools')" style="margin-bottom:-2px;">${icon('wrench', 15)} 工具/工装</div>
       </div>
       <div id="tlViewTabContent">
         ${this._renderViewHeaderTab(d)}
@@ -226,7 +226,7 @@ const MaintenanceTasklist = {
   _renderViewOperationsTab(d) {
     const ops = d.operations || [];
     if (ops.length === 0) {
-      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">🔧</div><div style="font-size:13px;">暂无工序</div></div></div>`;
+      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">${icon('wrench', 40)}</div><div style="font-size:13px;">暂无工序</div></div></div>`;
     }
     const steusText = { '人工工时': '人工工时', '机器工时': '机器工时', '准备工时': '准备工时' };
     const rows = ops.map((op, i) => `
@@ -268,7 +268,7 @@ const MaintenanceTasklist = {
   _renderViewComponentsTab(d) {
     const comps = d.components || [];
     if (comps.length === 0) {
-      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">📦</div><div style="font-size:13px;">暂无计划备件</div></div></div>`;
+      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">${icon('package', 40)}</div><div style="font-size:13px;">暂无计划备件</div></div></div>`;
     }
     const rows = comps.map(c => `
       <tr>
@@ -295,7 +295,7 @@ const MaintenanceTasklist = {
   _renderViewToolsTab(d) {
     const tools = d.tools || [];
     if (tools.length === 0) {
-      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">🛠</div><div style="font-size:13px;">暂无工具配置</div></div></div>`;
+      return `<div class="form-section"><div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">${icon('wrench', 40)}</div><div style="font-size:13px;">暂无工具配置</div></div></div>`;
     }
     const rows = tools.map(t => `
       <tr>
@@ -371,10 +371,10 @@ const MaintenanceTasklist = {
 
     const bodyHtml = `
       <div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;gap:0;" id="tlEditTabs">
-        <div class="tab ${this._activeTab === 'header' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('header')" style="margin-bottom:-2px;">📋 抬头数据</div>
-        <div class="tab ${this._activeTab === 'operations' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('operations')" style="margin-bottom:-2px;">🔧 工序列表</div>
-        <div class="tab ${this._activeTab === 'components' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('components')" style="margin-bottom:-2px;">📦 物料组件</div>
-        <div class="tab ${this._activeTab === 'tools' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('tools')" style="margin-bottom:-2px;">🛠 工具/工装</div>
+        <div class="tab ${this._activeTab === 'header' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('header')" style="margin-bottom:-2px;">${icon('fileText', 15)} 抬头数据</div>
+        <div class="tab ${this._activeTab === 'operations' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('operations')" style="margin-bottom:-2px;">${icon('wrench', 15)} 工序列表</div>
+        <div class="tab ${this._activeTab === 'components' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('components')" style="margin-bottom:-2px;">${icon('package', 15)} 物料组件</div>
+        <div class="tab ${this._activeTab === 'tools' ? 'active' : ''}" onclick="MaintenanceTasklist._switchEditTab('tools')" style="margin-bottom:-2px;">${icon('wrench', 15)} 工具/工装</div>
       </div>
 
       <div id="tlEditTabContent">
@@ -551,7 +551,7 @@ const MaintenanceTasklist = {
           <span style="font-size:14px;font-weight:600;color:var(--text);">工序列表（至少 1 道）</span>
           <button class="btn btn-blue btn-sm" onclick="MaintenanceTasklist._addOp()">+ 添加工序</button>
         </div>
-        ${opRows || '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">🔧</div><div style="font-size:13px;">暂无工序，请点击上方按钮添加</div></div>'}
+        ${opRows || '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">' + icon('wrench', 40) + '</div><div style="font-size:13px;">暂无工序，请点击上方按钮添加</div></div>'}
       </div>`;
   },
 
@@ -581,7 +581,7 @@ const MaintenanceTasklist = {
           <div class="table-wrapper"><table class="data-table">
             <thead><tr><th>物料编码</th><th>物料描述</th><th style="width:90px;">需求数量</th><th style="width:80px;">单位</th><th>条目类别</th><th style="width:50px;"></th></tr></thead>
             <tbody>${rows}</tbody>
-          </table></div>` : '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">📦</div><div style="font-size:13px;">暂无计划备件</div></div>'}
+          </table></div>` : '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">' + icon('package', 40) + '</div><div style="font-size:13px;">暂无计划备件</div></div>'}
       </div>`;
   },
 
@@ -604,7 +604,7 @@ const MaintenanceTasklist = {
           <div class="table-wrapper"><table class="data-table">
             <thead><tr><th>工具编号</th><th>工具描述</th><th style="width:90px;">数量</th><th style="width:50px;"></th></tr></thead>
             <tbody>${rows}</tbody>
-          </table></div>` : '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">🛠</div><div style="font-size:13px;">暂无工具配置</div></div>'}
+          </table></div>` : '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:8px;">' + icon('wrench', 40) + '</div><div style="font-size:13px;">暂无工具配置</div></div>'}
       </div>`;
   },
 

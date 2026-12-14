@@ -360,7 +360,7 @@ const MaterialDocReversal = {
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" onclick="MaterialDocReversal.closeModal()">关闭</button>
-            ${isReversed ? '' : `<button class="btn btn-primary" onclick="MaterialDocReversal.openReverseModal('${materialDocNo}','${sourceType}','${docNo}')">↩️ 执行冲销</button>`}
+            ${isReversed ? '' : `<button class="btn btn-primary" onclick="MaterialDocReversal.openReverseModal('${materialDocNo}','${sourceType}','${docNo}')">执行冲销</button>`}
           </div>
         </div>
       </div>`;

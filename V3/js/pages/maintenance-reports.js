@@ -90,7 +90,7 @@ const MaintenanceReports = {
     });
     mttrHtml+=`</div></div></div>
       <div style="margin-top:12px;padding:10px 14px;background:#f8fafc;border-radius:6px;font-size:12px;color:var(--text-secondary);line-height:1.6;">
-        📐 <strong>MTTR</strong> (平均修复时间) = 总修复时间 ÷ 故障次数 | <strong>MTBF</strong> (平均无故障时间) = 运行总时间 ÷ 故障次数
+        <strong>MTTR</strong> (平均修复时间) = 总修复时间 ÷ 故障次数 | <strong>MTBF</strong> (平均无故障时间) = 运行总时间 ÷ 故障次数
       </div>
     </div>`;
 
@@ -194,7 +194,7 @@ const MaintenanceReports = {
 
     // 设备一生时间线
     html+=`<div style="background:white;border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px;">
-      <div style="font-weight:700;font-size:15px;margin-bottom:16px;">📋 维修时间线</div>`;
+      <div style="font-weight:700;font-size:15px;margin-bottom:16px;">${icon('fileText', 15)} 维修时间线</div>`;
 
     if(orders.length===0&&notifs.length===0){
       html+=`<div style="text-align:center;padding:40px;color:var(--text-muted);">该设备暂无维修记录</div>`;
@@ -205,13 +205,13 @@ const MaintenanceReports = {
       // 合并排序时间线
       const timeline=[];
       orders.forEach(w=>{
-        timeline.push({type:'order',time:w.createdAt||w.GSTRP,data:w,icon:'🔧'});
+        timeline.push({type:'order',time:w.createdAt||w.GSTRP,data:w,icon:icon('wrench', 15)});
       });
       notifs.forEach(n=>{
-        timeline.push({type:'notif',time:n.createdAt||n.QMDAT,data:n,icon:'📢'});
+        timeline.push({type:'notif',time:n.createdAt||n.QMDAT,data:n,icon:icon('megaphone', 15)});
       });
       alerts.forEach(a=>{
-        timeline.push({type:'alert',time:a.createdAt,data:a,icon:'⚠️'});
+        timeline.push({type:'alert',time:a.createdAt,data:a,icon:icon('alert', 15)});
       });
       timeline.sort((a,b)=>b.time.localeCompare(a.time));
 
@@ -252,7 +252,7 @@ const MaintenanceReports = {
     const allMats=materialComponentV2Data.filter(m=>orderIds.includes(m.orderId));
     if(allMats.length>0){
       html+=`<div style="background:white;border:1px solid var(--border);border-radius:10px;padding:20px;">
-        <div style="font-weight:700;font-size:15px;margin-bottom:16px;">📦 历史物料消耗汇总</div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:16px;">${icon('package', 15)} 历史物料消耗汇总</div>
         <table class="data-table" style="font-size:13px;">
           <thead><tr><th>物料编码</th><th>名称</th><th>需求数量</th><th>单位</th><th>实际领用</th><th>关联工单</th></tr></thead><tbody>`;
       allMats.forEach(m=>{

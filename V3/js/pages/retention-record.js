@@ -33,6 +33,24 @@ const RetentionRecord = {
           .rr-table td { padding: 6px 6px; font-size: 10px; }
           .rr-table .table-actions .btn { padding: 2px 5px; font-size: 10px; }
         }
+        /* 状态多选下拉：与其他查询条件外观一致 */
+        #rrStatusBox { position: relative; }
+        #rrStatusBox .rr-status-btn {
+          display:flex;align-items:center;gap:6px;width:100%;min-width:140px;height:34px;
+          padding:7px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);
+          background:#fff;font-size:13px;color:var(--text);cursor:pointer;text-align:left;
+        }
+        #rrStatusBox .rr-status-btn:hover { border-color:var(--primary); }
+        #rrStatusBox .rr-status-sum { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+        #rrStatusBox .rr-status-caret { color:var(--text-muted);font-size:10px;flex-shrink:0; }
+        #rrStatusBox .rr-status-panel {
+          position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:200px;
+          padding:6px;background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);
+          box-shadow:0 10px 26px rgba(15,23,42,0.14);
+        }
+        #rrStatusBox .rr-status-item { display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;font-size:13px;font-weight:400;color:var(--text);cursor:pointer; }
+        #rrStatusBox .rr-status-item:hover { background:#f1f5f9; }
+        #rrStatusBox .rr-status-item input[type="checkbox"] { width:14px;height:14px;min-width:0;padding:0;margin:0;accent-color:var(--primary);flex-shrink:0; }
       </style>
       <div style="display:flex;flex-direction:column;height:calc(100vh - 56px);width:100%;overflow:hidden;">
         <div style="background:linear-gradient(135deg,var(--primary),var(--primary-light));color:white;padding:16px 24px;flex-shrink:0;">
@@ -40,7 +58,6 @@ const RetentionRecord = {
           <div style="font-size:13px;opacity:0.8;">检验批 311 过账自动生成 · 按规则频次观察 · 异常升级质量通知单 · 到期销毁（GMP 225 条）</div>
         </div>
         <div id="rrFilterBar" style="flex-shrink:0;"></div>
-        <div id="rrStatsBar" style="flex-shrink:0;"></div>
         <div class="table-wrapper" id="rrTableWrapper" style="flex:1;overflow:auto;width:100%;min-width:0;"></div>
         <div id="rrPagination" style="flex-shrink:0;"></div>
       </div>`;
@@ -70,21 +87,74 @@ const RetentionRecord = {
 
   defaultPlant() { return this.plantOptions.length ? this.plantOptions[0].code : ''; },
 
-  // 状态多选：勾选框写入隐藏字段，查询变式按 id 读写隐藏字段即可
+  // 状态多选下拉：勾选框写入隐藏字段（逗号分隔），并刷新按钮摘要
   _syncStatusFilter() {
     const v = [];
-    if ((document.getElementById('rrStInStore') || {}).checked) v.push('inStore');
-    if ((document.getElementById('rrStDestroyed') || {}).checked) v.push('destroyed');
+    document.querySelectorAll('#rrStatusPanel input[type="checkbox"]:checked').forEach(cb => v.push(cb.value));
     const e = document.getElementById('rrFStatus');
     if (e) e.value = v.join(',');
+    this._syncStatusSummary();
   },
 
-  // 查询变式恢复后，把隐藏字段的值反向同步到勾选框
+  // 按钮摘要：全选显示「全部（N）」，否则列出已选状态
+  _syncStatusSummary() {
+    const picked = [];
+    document.querySelectorAll('#rrStatusPanel input[type="checkbox"]:checked').forEach(cb => {
+      picked.push(cb.parentElement.textContent.trim());
+    });
+    const sum = document.getElementById('rrStatusSum');
+    if (!sum) return;
+    const total = document.querySelectorAll('#rrStatusPanel input[type="checkbox"]').length;
+    if (picked.length === total) sum.textContent = '全部（' + total + '）';
+    else if (!picked.length) sum.textContent = '请选择状态';
+    else sum.textContent = picked.join('、');
+  },
+
+  // 展开/收起状态勾选面板
+  toggleStatusPanel(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const p = document.getElementById('rrStatusPanel');
+    if (!p) return;
+    const willOpen = p.style.display === 'none';
+    p.style.display = willOpen ? 'block' : 'none';
+    if (willOpen) this._bindStatusOutside();
+    else this._closeStatusPanel();
+  },
+
+  _closeStatusPanel() {
+    const p = document.getElementById('rrStatusPanel');
+    if (p) p.style.display = 'none';
+    if (this._statusOutside) {
+      document.removeEventListener('click', this._statusOutside);
+      this._statusOutside = null;
+    }
+  },
+
+  // 点面板外任意处收起（延迟绑定，避免本次点击立刻触发关闭）
+  _bindStatusOutside() {
+    if (this._statusOutside) return;
+    const self = this;
+    this._statusOutside = function (ev) {
+      const box = document.getElementById('rrStatusBox');
+      if (box && box.contains && box.contains(ev.target)) return;
+      self._closeStatusPanel();
+    };
+    setTimeout(() => document.addEventListener('click', this._statusOutside), 0);
+  },
+
+  // 把隐藏字段的值反向同步到勾选框 + 按钮摘要；空值回退为全选
   _syncStatusChecks() {
-    const v = this._val('rrFStatus');
-    const arr = v ? v.split(',') : [];
-    const a = document.getElementById('rrStInStore'); if (a) a.checked = arr.indexOf('inStore') !== -1;
-    const b = document.getElementById('rrStDestroyed'); if (b) b.checked = arr.indexOf('destroyed') !== -1;
+    let v = this._val('rrFStatus');
+    if (!v) {
+      v = 'inStore,destroyed';
+      const e = document.getElementById('rrFStatus');
+      if (e) e.value = v;
+    }
+    const arr = v.split(',');
+    document.querySelectorAll('#rrStatusPanel input[type="checkbox"]').forEach(cb => {
+      cb.checked = arr.indexOf(cb.value) !== -1;
+    });
+    this._syncStatusSummary();
   },
 
   renderFilterBar() {
@@ -98,11 +168,19 @@ const RetentionRecord = {
       <div class="filter-group"><label>SAP批次</label><input type="text" id="rrFBatch" placeholder="批次号"></div>
       <div class="filter-group"><label>到期日</label><div style="display:flex;gap:4px;align-items:center;"><input type="date" id="rrExpiryFrom"><span style="color:var(--text-muted);">~</span><input type="date" id="rrExpiryTo"></div></div>
       <div class="filter-group"><label>下次观察</label><div style="display:flex;gap:4px;align-items:center;"><input type="date" id="rrObserveFrom"><span style="color:var(--text-muted);">~</span><input type="date" id="rrObserveTo"></div></div>
-      <div class="filter-group"><label>状态</label><div style="display:flex;gap:10px;height:32px;align-items:center;">
-        <label style="display:flex;align-items:center;gap:4px;font-weight:400;white-space:nowrap;"><input type="checkbox" id="rrStInStore" checked onchange="RetentionRecord._syncStatusFilter()">在库</label>
-        <label style="display:flex;align-items:center;gap:4px;font-weight:400;white-space:nowrap;"><input type="checkbox" id="rrStDestroyed" checked onchange="RetentionRecord._syncStatusFilter()">已销毁</label>
-        <input type="hidden" id="rrFStatus" value="inStore,destroyed">
-      </div></div>
+      <div class="filter-group"><label>状态</label>
+        <div id="rrStatusBox">
+          <button type="button" class="rr-status-btn" onclick="RetentionRecord.toggleStatusPanel(event)">
+            <span class="rr-status-sum" id="rrStatusSum">全部（2）</span>
+            <span class="rr-status-caret">▾</span>
+          </button>
+          <div class="rr-status-panel" id="rrStatusPanel" style="display:none;">
+            <label class="rr-status-item"><input type="checkbox" value="inStore" checked onchange="RetentionRecord._syncStatusFilter()"><span>在库</span></label>
+            <label class="rr-status-item"><input type="checkbox" value="destroyed" checked onchange="RetentionRecord._syncStatusFilter()"><span>已销毁</span></label>
+          </div>
+          <input type="hidden" id="rrFStatus" value="inStore,destroyed">
+        </div>
+      </div>
       ${FilterActions.render({ pageId: 'retention-record', scope: 'RetentionRecord', onExport: 'exportData' })}
     </div>`;
   },
@@ -128,33 +206,13 @@ const RetentionRecord = {
     });
   },
 
-  // 统计条用全量口径，提示本月应观察 / 已逾期数量，并提供批量填写正常入口
-  renderStats() {
-    const el = document.getElementById('rrStatsBar');
-    if (!el) return;
-    const all = QmStore.getRetentionRecords();
-    const eom = new Date(); eom.setMonth(eom.getMonth() + 1); eom.setDate(0);
-    const eomS = eom.toISOString().slice(0, 10);
-    const today = new Date().toISOString().slice(0, 10);
-    const inStore = all.filter(r => r.status === 'inStore');
-    const due = inStore.filter(r => r.nextObserveDate && r.nextObserveDate <= eomS);
-    const overdue = inStore.filter(r => r.nextObserveDate && r.nextObserveDate < today);
-    el.innerHTML = `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;padding:8px 24px;background:#f8fafc;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-secondary);">
-      <span>在库 <b style="color:#1E3A5F;font-size:14px;">${inStore.length}</b></span>
-      <span>本月应观察 <b style="color:#1E3A5F;font-size:14px;">${due.length}</b></span>
-      <span>已逾期 <b style="color:#b45309;font-size:14px;">${overdue.length}</b></span>
-      <span style="flex:1;"></span>
-      <button class="btn btn-sm" onclick="RetentionRecord.batchObserveNormal()" title="仅对筛选结果中本月内到期的在库留样生效">全部填写正常</button>
-    </div>`;
-  },
-
   renderTable() {
     const el = document.getElementById('rrTableWrapper');
     if (!el) return;
     this.filtered = this.filteredData();
     const start = (this.page - 1) * this.pageSize;
     const page = this.filtered.slice(start, start + this.pageSize);
-    el.innerHTML = `<table class="data-table rr-table">
+    el.innerHTML = `<table class="data-table rr-table qm-list">
       <thead><tr>
         <th style="width:7.5%;">留样编号</th>
         <th style="width:5.5%;">工厂</th>
@@ -173,7 +231,6 @@ const RetentionRecord = {
       <tbody>${page.length ? page.map(r => this._renderRow(r)).join('')
         : '<tr><td colspan="13" class="empty-cell">暂无符合条件的留样记录（检验批取样 311 过账后自动生成）</td></tr>'}</tbody>
     </table>`;
-    this.renderStats();
   },
 
   _renderRow(r) {
@@ -189,21 +246,20 @@ const RetentionRecord = {
       ? esc(r.nextObserveDate) + (overdue ? ' <span class="badge badge-red badge-sm">已逾期</span>' : due ? ' <span class="badge badge-sm" style="background:#eef2f7;color:#1E3A5F;">待观察</span>' : '')
       : '—';
     return `<tr>
-      <td style="font-family:monospace;font-size:12px;font-weight:600;color:#2563eb;">${esc(r.id)}</td>
-      <td style="font-size:12px;">${esc(r.plant)} ${esc(plant ? plant.name : '')}</td>
-      <td style="font-family:monospace;font-size:12px;">${esc(r.materialCode)}</td>
-      <td style="font-size:13px;">${esc(r.materialName)}</td>
-      <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);">${esc(r.sapBatch || '—')}</td>
-      <td style="font-size:12px;">${esc(r.retainQty)} ${esc(r.unit)}</td>
-      <td style="font-size:12px;">${esc(r.location)}</td>
-      <td style="font-size:12px;">${esc(r.sampleDate)}</td>
-      <td style="font-size:12px;">${esc(r.expiryDate)}</td>
-      <td style="font-size:12px;">${next}</td>
-      <td style="font-size:12px;">${r.observedTimes} / ${r.observeTimes} 次</td>
+      <td style="font-weight:600;">${esc(r.id)}</td>
+      <td>${esc(r.plant)} ${esc(plant ? plant.name : '')}</td>
+      <td>${esc(r.materialCode)}</td>
+      <td>${esc(r.materialName)}</td>
+      <td>${esc(r.sapBatch || '—')}</td>
+      <td>${esc(r.retainQty)} ${esc(r.unit)}</td>
+      <td>${esc(r.location)}</td>
+      <td>${esc(r.sampleDate)}</td>
+      <td>${esc(r.expiryDate)}</td>
+      <td>${next}</td>
+      <td>${r.observedTimes} / ${r.observeTimes} 次</td>
       <td><span class="badge ${sm.cls || 'badge-gray'} badge-sm">${esc(sm.label || r.status)}</span></td>
       <td><div class="table-actions">
         <button class="btn btn-blue btn-sm" onclick="RetentionRecord.openObserve('${r.id}')">观察</button>
-        <button class="btn btn-sm" onclick="RetentionRecord.quickNormal('${r.id}')">填写正常</button>
         <button class="btn btn-sm" style="background:#f59e0b;color:#fff;" onclick="RetentionRecord.openDestroy('${r.id}')" title="销毁过账 551">销毁</button>
         <button class="btn btn-blue btn-sm" onclick="RetentionRecord.openView('${r.id}')">查看</button>
       </div></td>
@@ -319,43 +375,6 @@ const RetentionRecord = {
       : '观察已记录（正常）· 下次观察 ' + (r.observedTimes + 1 >= r.observeTimes ? '已完成全部次数' : '按频次顺延'));
   },
 
-  // 批量填写正常：仅处理筛选结果中本月内到期的在库留样
-  batchObserveNormal() {
-    const endOfMonth = new Date(); endOfMonth.setMonth(endOfMonth.getMonth() + 1); endOfMonth.setDate(0);
-    const eom = endOfMonth.toISOString().slice(0, 10);
-    const list = this.filteredData().filter(r => r.status === 'inStore' && r.nextObserveDate && r.nextObserveDate <= eom);
-    if (!list.length) return toast('本月内无到期观察任务');
-    const next = new Date(); next.setMonth(next.getMonth() + 12);
-    const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    const by = (window.currentUser && window.currentUser.name) || '当前用户';
-    list.forEach(r => {
-      const logs = Array.isArray(r.observeLogs) ? r.observeLogs.slice() : [];
-      logs.push({ time: now, by, result: 'normal', desc: '', remark: '批量填写正常', notificationId: '' });
-      QmStore.updateRetentionRecord(r.id, {
-        observedTimes: r.observedTimes + 1, nextObserveDate: next.toISOString().slice(0, 10), observeLogs: logs
-      });
-    });
-    this.renderTable(); this.renderPagination();
-    toast('已批量填写「正常」' + list.length + ' 条（异常情况请逐条录入观察）');
-  },
-  quickNormal(id) {
-    const r = QmStore.getRetentionRecords().find(x => x.id === id);
-    if (!r || !this.assertInStore(r, '填写正常')) return;
-    const freqM = { '每 12 个月': 12, '每 6 个月': 6, '每 3 个月': 3 }[r.observeFreq] || 12;
-    const next = new Date(); next.setMonth(next.getMonth() + freqM);
-    const logs = Array.isArray(r.observeLogs) ? r.observeLogs.slice() : [];
-    logs.push({
-      time: new Date().toISOString().replace('T', ' ').slice(0, 19),
-      by: (window.currentUser && window.currentUser.name) || '当前用户',
-      result: 'normal', desc: '', remark: '快捷填写正常', notificationId: ''
-    });
-    QmStore.updateRetentionRecord(id, {
-      observedTimes: r.observedTimes + 1, nextObserveDate: next.toISOString().slice(0, 10), observeLogs: logs
-    });
-    this.renderTable(); this.renderPagination();
-    toast('已填写正常 · ' + r.id);
-  },
-
   // ==================== 销毁（551 过账，原型 mock） ====================
   openDestroy(id) {
     const r = QmStore.getRetentionRecords().find(x => x.id === id);
@@ -436,15 +455,15 @@ const RetentionRecord = {
     const logs = Array.isArray(r.observeLogs) ? r.observeLogs : [];
     const logRows = logs.length ? logs.map((l, i) => {
       const corr = l.correctedAt
-        ? `<div style="font-size:11px;color:#b45309;margin-top:3px;">更正于 ${esc(l.correctedAt)}${l.correctedBy ? ' · ' + esc(l.correctedBy) : ''}：${esc(l.correctedDesc || '')}${l.correctedRemark ? ' / ' + esc(l.correctedRemark) : ''}${l.correctedReason ? '（' + esc(l.correctedReason) + '）' : ''}</div>`
+        ? `<div style="font-size:12px;color:#b45309;margin-top:3px;">更正于 ${esc(l.correctedAt)}${l.correctedBy ? ' · ' + esc(l.correctedBy) : ''}：${esc(l.correctedDesc || '')}${l.correctedRemark ? ' / ' + esc(l.correctedRemark) : ''}${l.correctedReason ? '（' + esc(l.correctedReason) + '）' : ''}</div>`
         : '';
       return `<tr>
         <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;">${i + 1}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;font-size:11px;white-space:nowrap;">${esc(l.time || '—')}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;font-size:12px;white-space:nowrap;">${esc(l.time || '—')}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;"><span class="badge ${l.result === 'abnormal' ? 'badge-red' : 'badge-green'} badge-sm">${l.result === 'abnormal' ? '异常' : '正常'}</span></td>
         <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;">${esc(l.desc || '—')}${corr}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;">${esc(l.remark || '—')}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;font-size:11px;font-family:monospace;">${l.notificationId ? esc(l.notificationId) : '—'}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;font-size:12px;font-family:monospace;">${l.notificationId ? esc(l.notificationId) : '—'}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eef1f4;"><button class="btn btn-sm" onclick="RetentionRecord.openCorrectObserve('${r.id}', ${i})">更正</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="7" class="empty-cell">暂无观察记录（录入观察后在此留痕）</td></tr>';
@@ -456,10 +475,10 @@ const RetentionRecord = {
           ${kv('物料', esc(r.materialCode) + ' ' + esc(r.materialName))}
           ${kv('SAP 批次', '<span style="font-family:monospace;">' + esc(r.sapBatch || '—') + '</span>')}
         </div>
-        <div style="display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:14px;">
-          <button class="form-tab active" onclick="RetentionRecord._viewTab(this,'rrViewBase')">基本信息</button>
-          <button class="form-tab" onclick="RetentionRecord._viewTab(this,'rrViewObserve')">观察记录</button>
-          <button class="form-tab" onclick="RetentionRecord._viewTab(this,'rrViewRule')">规则与销毁</button>
+        <div class="form-tabs-bar" style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:16px;">
+          <div class="form-tab active" onclick="RetentionRecord._viewTab(this,'rrViewBase')">基本信息</div>
+          <div class="form-tab" onclick="RetentionRecord._viewTab(this,'rrViewObserve')">观察记录</div>
+          <div class="form-tab" onclick="RetentionRecord._viewTab(this,'rrViewRule')">规则与销毁</div>
         </div>
         <div id="rrViewBase" class="rr-view-pane">
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px 24px;padding:14px 16px;background:#f8fafc;border:1px solid #eef1f4;border-radius:8px;">
@@ -524,7 +543,6 @@ const RetentionRecord = {
         </div>
       </div>`;
     const buttons = [];
-    buttons.push({ text: '录入观察', cls: 'btn-primary', action: () => { closeModal(); this.openObserve(id); } });
     buttons.push({ text: '关闭', cls: 'btn-secondary', action: closeModal });
     showModal(`留样记录 · ${esc(r.id)}`, body, buttons, 'modal-xl');
   },

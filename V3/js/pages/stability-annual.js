@@ -199,8 +199,7 @@ const StabilityAnnual = {
         scope: 'StabilityAnnual',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen,
-        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-annual')" }]
+        moreOpen: this.moreOpen
       })}
     </div>`;
 
@@ -252,7 +251,7 @@ const StabilityAnnual = {
     const start = pg.stat.start;
     const rows = pg.rows;
 
-    el.innerHTML = `<table class="data-table" style="min-width:1500px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1500px;">
       <thead><tr>
         <th style="width:50px;">序号</th>
         <th style="width:120px;">计划编号</th>
@@ -287,10 +286,10 @@ const StabilityAnnual = {
       <td style="font-family:monospace;font-size:12px;">${esc(p.id)}</td>
       <td style="font-size:12px;">${esc(p.year)}</td>
       <td style="font-size:13px;">${esc(p.materialName)}
-        <div style="font-family:monospace;font-size:11px;color:var(--text-muted);">${esc(p.materialCode)}</div></td>
+        <div style="font-family:monospace;font-size:12px;color:var(--text-muted);">${esc(p.materialCode)}</div></td>
       <td style="font-size:12px;">${esc((this.typeMeta[p.type] || {}).name || p.type)}</td>
       <td style="font-size:12px;">${esc(p.plant)} ${esc(this.plantName(p.plant))}</td>
-      <td style="font-size:12px;">${p.batchCount} 批${done ? `<div style="font-size:11px;color:var(--text-muted);">已立 ${done} 批</div>` : ''}</td>
+      <td style="font-size:12px;">${p.batchCount} 批${done ? `<div style="font-size:12px;color:var(--text-muted);">已立 ${done} 批</div>` : ''}</td>
       <td>${condHtml}</td>
       <td style="font-size:11.5px;color:var(--text-secondary);">${months} 月</td>
       <td style="font-size:12px;">${esc(p.startMonth || '—')}</td>
@@ -547,28 +546,5 @@ if (window.QueryVariant) {
       saOwner: '负责人', saCond: '考察条件', saStartMonth: '计划启动'
     },
     onApply: function () { StabilityAnnual.search(); }
-  });
-}
-
-// 列偏好注册（2026-12-07）
-if (window.ColumnPrefs) {
-  ColumnPrefs.register('stability-annual', {
-    name: '年度考察计划', wrapper: 'saTableWrapper',
-    cols: [
-      { key: 'seq', i: 1, label: '序号' },
-      { key: 'planNo', i: 2, label: '计划编号', locked: true },
-      { key: 'year', i: 3, label: '年度' },
-      { key: 'material', i: 4, label: '物料' },
-      { key: 'studyType', i: 5, label: '研究类型' },
-      { key: 'plant', i: 6, label: '工厂' },
-      { key: 'batchCount', i: 7, label: '计划批次' },
-      { key: 'conds', i: 8, label: '考察条件' },
-      { key: 'months', i: 9, label: '计划时间点' },
-      { key: 'startMonth', i: 10, label: '计划启动' },
-      { key: 'owner', i: 11, label: '负责人' },
-      { key: 'status', i: 12, label: '状态' },
-      { key: 'ops', i: 13, label: '操作', locked: true }
-    ],
-    defaultHidden: ['seq']
   });
 }

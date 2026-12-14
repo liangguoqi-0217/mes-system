@@ -21,6 +21,7 @@ const include = new Set([
   'js/core/sample-locations.js',
   'js/core/sap-mock.js',
   'js/core/qm-store.js',
+  'js/core/icons.js',
   'js/pages/inspection-char.js',
   'js/pages/inspection-method.js',
   'js/pages/sampling-procedure.js',

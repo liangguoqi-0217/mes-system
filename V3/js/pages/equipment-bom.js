@@ -14,13 +14,13 @@ const EquipmentBOM = {
         </div>
         <div style="padding:12px 20px;background:white;border-bottom:1px solid var(--border);display:flex;gap:12px;flex-shrink:0;overflow-x:auto;">
           <div class="stat-card" style="min-width:140px;box-shadow:none;border:1px solid var(--border);padding:10px 14px;">
-            <div class="stat-icon blue">📋</div><div><div class="stat-label">BOM总数</div><div class="stat-value" style="font-size:22px;">${bomListData.length}</div></div></div>
+            <div class="stat-icon blue">${icon('fileText', 15)}</div><div><div class="stat-label">BOM总数</div><div class="stat-value" style="font-size:22px;">${bomListData.length}</div></div></div>
           <div class="stat-card" style="min-width:140px;box-shadow:none;border:1px solid var(--border);padding:10px 14px;">
-            <div class="stat-icon green">✅</div><div><div class="stat-label">已发布</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='published').length}</div></div></div>
+            <div class="stat-icon green">${icon('checkCircle', 15)}</div><div><div class="stat-label">已发布</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='published').length}</div></div></div>
           <div class="stat-card" style="min-width:140px;box-shadow:none;border:1px solid var(--border);padding:10px 14px;">
-            <div class="stat-icon yellow">📝</div><div><div class="stat-label">草稿</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='draft').length}</div></div></div>
+            <div class="stat-icon yellow">${icon('fileText', 15)}</div><div><div class="stat-label">草稿</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='draft').length}</div></div></div>
           <div class="stat-card" style="min-width:140px;box-shadow:none;border:1px solid var(--border);padding:10px 14px;">
-            <div class="stat-icon red">❌</div><div><div class="stat-label">已作废</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='cancelled').length}</div></div></div>
+            <div class="stat-icon red">${icon('x', 15)}</div><div><div class="stat-label">已作废</div><div class="stat-value" style="font-size:22px;">${bomListData.filter(b=>b.status==='cancelled').length}</div></div></div>
         </div>
         <div class="filter-bar" style="flex-shrink:0;">
           <div class="filter-group"><label>设备编码</label><input type="text" id="bomEqCode" placeholder="模糊查询"></div>
@@ -84,8 +84,8 @@ const EquipmentBOM = {
         <td>${esc(b.createTime)}</td>
         <td>${getSyncBadge(b.syncStatus)}</td>
         <td class="table-actions">
-          <button class="btn btn-blue btn-sm" onclick="EquipmentBOM.detail('${b.id}')">👁 详情</button>
-          <button class="btn btn-warning btn-sm" onclick="EquipmentBOM.edit('${b.id}')">✏ 编辑</button>
+          <button class="btn btn-blue btn-sm" onclick="EquipmentBOM.detail('${b.id}')">${icon('eye', 15)} 详情</button>
+          <button class="btn btn-warning btn-sm" onclick="EquipmentBOM.edit('${b.id}')">${icon('edit', 15)} 编辑</button>
         </td>
       </tr>`).join('');
   },
@@ -175,8 +175,8 @@ const EquipmentBOM = {
         <div class="detail-item"><dt>SAP同步</dt><dd>${getSyncBadge(bom.syncStatus)}</dd></div>
       </div>
       <div class="tabs" style="margin-bottom:16px;">
-        <div class="tab active" onclick="EquipmentBOM.switchBomTab(event,'items')">📦 BOM物料清单</div>
-        <div class="tab" onclick="EquipmentBOM.switchBomTab(event,'logs')">📋 版本日志</div>
+        <div class="tab active" onclick="EquipmentBOM.switchBomTab(event,'items')">${icon('package', 15)} BOM物料清单</div>
+        <div class="tab" onclick="EquipmentBOM.switchBomTab(event,'logs')">${icon('fileText', 15)} 版本日志</div>
       </div>
       <div id="bom-tab-items" class="tab-panel active">${itemsHtml}</div>
       <div id="bom-tab-logs" class="tab-panel">${logsHtml}</div>`);

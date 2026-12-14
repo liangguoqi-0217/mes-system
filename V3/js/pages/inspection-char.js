@@ -119,7 +119,7 @@ const InspectionChar = {
         </div>
         <!-- 数据表格 -->
         <div class="table-wrapper" style="flex:1;">
-          <table class="data-table">
+          <table class="data-table qm-list">
             <thead><tr>
               <th style="width:50px;">序号</th>
               <th>工厂</th>
@@ -567,7 +567,7 @@ const InspectionChar = {
     closeModal();
     showModal('确认删除',
       `<p>确定要删除主检验特性 <strong>${esc(m.code)} - ${esc(m.shortText)}</strong> 吗？</p>
-       <p style="color:#ef4444;font-size:13px;">⚠ 删除后状态将变为"已删除标记"，该操作不可恢复，仅保留历史记录以供审计。</p>`,
+       <p style="border-left:3px solid #dc2626;padding-left:10px;color:#dc2626;font-size:13px;">${icon('alert', 14)} 删除后状态将变为"已删除标记"，该操作不可恢复，仅保留历史记录以供审计。</p>`,
       [
         { text:'取消', cls:'btn-secondary', action: closeModal },
         { text:'确认删除', cls:'btn-primary', style:'background:#ef4444;', action: ()=>{

@@ -86,8 +86,8 @@ const MaintenanceNotificationV3 = {
       return '<span style="color:var(--text-secondary);">'+esc(p)+'</span>';
     };
     const sourceTag=n=>{
-      if(n.createdBy==='系统自动') return '<span class="badge badge-sm" style="background:#dbeafe;color:#1e40af;">🔔 系统报警</span>';
-      return '<span class="badge badge-sm" style="background:#f0fdf4;color:#166534;">👤 人工</span>';
+      if(n.createdBy==='系统自动') return '<span class="badge badge-sm" style="background:#dbeafe;color:#1e40af;">' + icon('bell', 12) + ' 系统报警</span>';
+      return '<span class="badge badge-sm" style="background:#f0fdf4;color:#166534;">' + icon('user', 12) + ' 人工</span>';
     };
 
     document.getElementById('nfV3TableBody').innerHTML=page.map(n=>`
@@ -152,7 +152,7 @@ const MaintenanceNotificationV3 = {
   changePageSize(){this.pageSize=parseInt(document.getElementById('nfV3PageSize').value);this.page=1;this.renderTable();},
 
   /* ====================================
-     🎯 核心改进：创建方式选择面板
+     核心改进：创建方式选择面板
      ==================================== */
   showCreatePicker() {
     const body = `
@@ -167,7 +167,7 @@ const MaintenanceNotificationV3 = {
         <div onclick="closeModal();MaintenanceNotificationV3.createManual()" style="flex:1;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:2px solid #bbf7d0;border-radius:12px;padding:28px 20px;cursor:pointer;transition:all .25s;text-align:center;"
           onmouseenter="this.style.borderColor='#22c55e';this.style.transform='translateY(-3px)';this.style.boxShadow='0 8px 25px rgba(34,197,94,.15)'"
           onmouseleave="this.style.borderColor='#bbf7d0';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:44px;margin-bottom:14px;">👤</div>
+          <div style="font-size:44px;margin-bottom:14px;">${icon('user', 40)}</div>
           <div style="font-size:16px;font-weight:700;color:#166534;margin-bottom:6px;">手工录入</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.5;">现场人员发现故障或提出维护请求时，手动填写通知单信息，包括设备、类型、故障描述等</div>
           <div style="margin-top:14px;display:inline-block;padding:6px 20px;background:#22c55e;color:white;border-radius:20px;font-size:12px;font-weight:600;">开始录入 →</div>
@@ -177,7 +177,7 @@ const MaintenanceNotificationV3 = {
         <div onclick="closeModal();MaintenanceNotificationV3.createAlarm()" style="flex:1;background:linear-gradient(135deg,#eff6ff,#dbeafe);border:2px solid #bfdbfe;border-radius:12px;padding:28px 20px;cursor:pointer;transition:all .25s;text-align:center;"
           onmouseenter="this.style.borderColor='#3b82f6';this.style.transform='translateY(-3px)';this.style.boxShadow='0 8px 25px rgba(59,130,246,.15)'"
           onmouseleave="this.style.borderColor='#bfdbfe';this.style.transform='translateY(0)';this.style.boxShadow='none'">
-          <div style="font-size:44px;margin-bottom:14px;">🔔</div>
+          <div style="font-size:44px;margin-bottom:14px;">${icon('bell', 40)}</div>
           <div style="font-size:16px;font-weight:700;color:#1e40af;margin-bottom:6px;">模拟报警生成</div>
           <div style="font-size:12px;color:#6b7280;line-height:1.5;">模拟状态监测系统自动触发报警，自动选择设备、匹配报警模板，生成高优先级通知单</div>
           <div style="margin-top:14px;display:inline-block;padding:6px 20px;background:#3b82f6;color:white;border-radius:20px;font-size:12px;font-weight:600;">模拟报警 →</div>
@@ -185,7 +185,7 @@ const MaintenanceNotificationV3 = {
       </div>
     </div>`;
 
-    showModal('📌 选择通知单创建方式', body, [
+    showModal(icon('pin', 15) + ' 选择通知单创建方式', body, [
       { text: '取消', cls: 'btn-secondary', action: closeModal }
     ], 'modal-lg');
   },
@@ -208,7 +208,7 @@ const MaintenanceNotificationV3 = {
 
     const secStyle = 'font-size:13px;font-weight:600;color:var(--text);padding-bottom:10px;border-bottom:2px solid var(--primary);margin-bottom:2px;display:flex;align-items:center;gap:8px;';
 
-    showModal('📋 新建通知单', `
+    showModal(icon('fileText', 15) + ' 新建通知单', `
       <!-- ====== 类型选择（顶部突出） ====== -->
       <div style="margin-bottom:20px;">
         <div class="form-group" style="max-width:440px;">
@@ -219,14 +219,14 @@ const MaintenanceNotificationV3 = {
       </div>
 
       <!-- ====== 基本信息 ====== -->
-      <div style="${secStyle}">📋 基本信息</div>
+      <div style="${secStyle}">${icon('fileText', 15)} 基本信息</div>
       <div class="form-grid" style="margin-top:14px;">
 
         <div class="form-group">
           <label style="font-weight:600;">设备 <span style="color:var(--danger);">*</span></label>
           <div style="display:flex;gap:6px;">
             <select id="nfV3CreateEq" onchange="MaintenanceNotificationV3._onEqChange()" style="flex:1;"><option value="">搜索/选择设备...</option>${eqOpts}</select>
-            <button type="button" onclick="toast('扫码功能需移动端支持')" style="padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:white;cursor:pointer;font-size:18px;" title="扫码选择设备">📷</button>
+            <button type="button" onclick="toast('扫码功能需移动端支持')" style="padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:white;cursor:pointer;font-size:18px;" title="扫码选择设备">${icon('camera', 15)}</button>
           </div>
         </div>
 
@@ -278,7 +278,7 @@ const MaintenanceNotificationV3 = {
                 onclick="toast('附件上传功能将在后续版本实现')"
                 onmouseenter="this.style.borderColor='var(--primary)';this.style.background='#f8fafc';"
                 onmouseleave="this.style.borderColor='var(--border)';this.style.background='white';">
-                <div style="font-size:28px;margin-bottom:4px;">📎</div>
+                <div style="font-size:28px;margin-bottom:4px;">${icon('paperclip', 40)}</div>
                 <div style="font-size:12px;color:var(--text-muted);">点击上传图片/视频</div>
               </div>
             </div>
@@ -429,14 +429,14 @@ const MaintenanceNotificationV3 = {
     const alarmCards = alarmTemplates.map((a, i) => `
       <div onclick="document.querySelectorAll('#nfV3AlarmCards>div').forEach(d=>d.style.borderColor='var(--border)');this.style.borderColor='#3b82f6';this.style.background='#eff6ff';window._nfV3AlarmIdx=${i};" style="padding:12px;border:2px solid var(--border);border-radius:8px;cursor:pointer;transition:all .15s;margin-bottom:8px;"
         onmouseenter="if(window._nfV3AlarmIdx!==${i}){this.style.background='#f8fafc';}" onmouseleave="if(window._nfV3AlarmIdx!==${i}){this.style.background='white';}">
-        <div style="font-size:14px;font-weight:600;color:var(--text);">⚠️ ${esc(a.label)}</div>
+        <div style="font-size:14px;font-weight:600;color:var(--text);">${icon('alert', 15)} ${esc(a.label)}</div>
         <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${esc(a.desc)}</div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-family:monospace;">模板：${esc(a.template)}</div>
       </div>`).join('');
 
-    showModal('🔔 模拟状态监测报警', `
+    showModal(icon('bell', 15) + ' 模拟状态监测报警', `
       <div style="margin-bottom:14px;padding:10px 14px;background:#fef3c7;border-radius:6px;font-size:13px;color:#92400e;border-left:3px solid #f59e0b;">
-        💡 模拟方式：系统将根据您选择的设备和报警类型，自动填充故障描述并以"系统自动"身份创建通知单
+        模拟方式：系统将根据您选择的设备和报警类型，自动填充故障描述并以"系统自动"身份创建通知单
       </div>
       <div class="form-grid" style="margin-bottom:16px;">
         <div class="form-group"><label>触发设备<span class="req">*</span></label><select id="nfV3AlarmEq"><option value="">请选择</option>${eqOpts}</select></div>
@@ -508,7 +508,7 @@ const MaintenanceNotificationV3 = {
     const wo=workOrderV2Data.find(w=>w.sourceNo===n.QMNUM);
     const statusColor=n.STAT==='CRTE'?'var(--warning)':n.STAT==='ORDP'?'var(--primary-lighter)':'var(--text-muted)';
 
-    const srcTag=n.createdBy==='系统自动'?'<span class="badge" style="background:#dbeafe;color:#1e40af;">🔔 状态监测报警自动生成</span>':'<span class="badge" style="background:#f0fdf4;color:#166534;">👤 人工录入</span>';
+    const srcTag=n.createdBy==='系统自动'?'<span class="badge" style="background:#dbeafe;color:#1e40af;">' + icon('bell', 12) + ' 状态监测报警自动生成</span>':'<span class="badge" style="background:#f0fdf4;color:#166534;">' + icon('user', 12) + ' 人工录入</span>';
 
     showModal(`通知单 ${esc(n.QMNUM)}`, `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);">
@@ -542,7 +542,7 @@ const MaintenanceNotificationV3 = {
       </div>
       ${n.faultPhenomenonCode || n.faultCauseCode || n.faultSolutionCode ? `
         <div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border:1px solid #bae6fd;border-radius:8px;padding:16px;margin-bottom:16px;">
-          <div style="font-weight:600;font-size:13px;margin-bottom:10px;color:var(--primary-lighter);display:flex;align-items:center;gap:6px;">🔍 故障分析链（现象 → 原因 → 措施）</div>
+          <div style="font-weight:600;font-size:13px;margin-bottom:10px;color:var(--primary-lighter);display:flex;align-items:center;gap:6px;">${icon('search', 15)} 故障分析链（现象 → 原因 → 措施）</div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
             <div style="background:white;border-radius:6px;padding:10px;text-align:center;">
               <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">故障现象（目录A）</div>
@@ -564,7 +564,7 @@ const MaintenanceNotificationV3 = {
       ${n.attachments&&n.attachments.length?`
         <div style="margin-bottom:16px;">
           <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:var(--text-secondary);">附件 (${n.attachments.length})</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">${n.attachments.map(a=>`<span style="padding:4px 12px;background:var(--bg);border-radius:4px;font-size:12px;">📎 ${esc(a)}</span>`).join('')}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${n.attachments.map(a=>`<span style="padding:4px 12px;background:var(--bg);border-radius:4px;font-size:12px;">${icon('paperclip', 12)} ${esc(a)}</span>`).join('')}</div>
         </div>`:''}
       <div style="font-size:12px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:12px;">
         创建人：${esc(n.createdBy)} | 创建时间：${esc(n.createdAt)} | 更新时间：${esc(n.updatedAt)}

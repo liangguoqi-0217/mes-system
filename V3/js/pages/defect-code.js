@@ -143,7 +143,7 @@ const DC_CODES = (function () {
 /* ---------- 页面对象 ---------- */
 const DefectCode = {
   page: 1,
-  pageSize: 20,
+  pageSize: 100,
   filtered: [],
 
   /* ==================== 渲染 ==================== */
@@ -174,6 +174,33 @@ const DefectCode = {
           #dcTableWrapper .data-table td { border: 1px solid #e5e7eb; }
           #dcTableWrapper .data-table tr.dc-group-start td { border-top: 1px solid #cbd5e1; }
           #dcTableWrapper .data-table tr.dc-type-start td { border-top: 2px solid #94a3b8; }
+          /* 列表字体统一黑色 */
+          #dcTableWrapper .data-table th,
+          #dcTableWrapper .data-table td { color: #000; }
+          /* 目录类型多选下拉：按钮摘要 + 勾选面板 */
+          #dcTypeBox { position: relative; }
+          #dcTypeBox .dc-type-btn {
+            display:flex;align-items:center;gap:6px;width:100%;min-width:200px;height:34px;
+            padding:7px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);
+            background:#fff;font-size:13px;color:var(--text);cursor:pointer;text-align:left;
+          }
+          #dcTypeBox .dc-type-btn:hover { border-color:var(--primary); }
+          #dcTypeBox .dc-type-sum { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+          #dcTypeBox .dc-type-sum.dc-type-empty { color:var(--text-muted); }
+          #dcTypeBox .dc-type-caret { color:var(--text-muted);font-size:10px;flex-shrink:0; }
+          #dcTypeBox .dc-type-panel {
+            position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:240px;
+            max-height:300px;overflow:auto;padding:6px;background:#fff;
+            border:1px solid var(--border);border-radius:var(--radius-sm);
+            box-shadow:0 10px 26px rgba(15,23,42,0.14);
+          }
+          #dcTypeBox .dc-type-item { display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;font-size:13px;font-weight:400;color:var(--text);cursor:pointer; }
+          #dcTypeBox .dc-type-item:hover { background:#f1f5f9; }
+          #dcTypeBox .dc-type-item input[type="checkbox"] { width:14px;height:14px;min-width:0;padding:0;margin:0;border-radius:3px;accent-color:var(--primary);flex-shrink:0; }
+          #dcTypeBox .dc-type-code { margin-left:auto;font-size:11px;color:var(--text-muted);font-family:monospace; }
+          #dcTypeBox .dc-type-ops { display:flex;align-items:center;gap:12px;margin-top:4px;padding:7px 8px 3px;border-top:1px solid var(--border);font-size:12px; }
+          #dcTypeBox .dc-type-ops a { color:var(--primary);cursor:pointer; }
+          #dcTypeBox .dc-type-ops a:hover { text-decoration:underline; }
         </style>
         <div class="table-wrapper" id="dcTableWrapper" style="flex:1;overflow:auto;width:100%;min-width:0;"></div>
         <div id="dcPagination" style="flex-shrink:0;"></div>
@@ -187,6 +214,7 @@ const DefectCode = {
       QueryVariant.restore('defect-code');
       QueryVariant.bindRecent('defect-code');
     }
+    this._syncTypeChecks();
     this.renderTable();
     this.renderPagination();
   },
@@ -204,17 +232,120 @@ const DefectCode = {
     const el = document.getElementById('dcFilterBar');
     if (!el) return;
 
-    const typeOpts = DC_CATALOG_TYPES
-      .map(t => `<option value="${t.code}">${t.code} ${t.text}</option>`).join('');
+    // 目录类型多选下拉：按钮摘要 + 勾选面板，隐藏字段作数据源供查询变式按 id 读写
+    const allCodes = DC_CATALOG_TYPES.map(t => t.code).join(',');
+    const typeItems = DC_CATALOG_TYPES
+      .map(t => `<label class="dc-type-item"><input type="checkbox" value="${t.code}" checked onchange="DefectCode._syncTypeFilter()"><span>${t.text}</span><span class="dc-type-code">${t.code}</span></label>`)
+      .join('');
     const groupOpts = DC_GROUPS
       .map(g => `<option value="${g.group}">${g.group} ${g.text}</option>`).join('');
 
     el.innerHTML = `
       <div class="filter-bar" style="flex-wrap:wrap;">
-        <div class="filter-group"><label>目录类型</label><select id="dcCatalogType"><option value="">全部</option>${typeOpts}</select></div>
+        <div class="filter-group" style="min-width:220px;">
+          <label>目录类型</label>
+          <div class="dc-type" id="dcTypeBox">
+            <button type="button" class="dc-type-btn" onclick="DefectCode.toggleTypePanel(event)">
+              <span class="dc-type-sum" id="dcTypeSum">全部（${DC_CATALOG_TYPES.length}）</span>
+              <span class="dc-type-caret">▾</span>
+            </button>
+            <div class="dc-type-panel" id="dcTypePanel" style="display:none;">
+              ${typeItems}
+              <div class="dc-type-ops">
+                <a onclick="DefectCode._toggleAllTypes(true)">全选</a>
+                <a onclick="DefectCode._toggleAllTypes(false)">清空</a>
+                <span style="margin-left:auto;color:var(--text-muted);" id="dcTypeCount">已选 ${DC_CATALOG_TYPES.length}</span>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" id="dcCatalogType" value="${allCodes}">
+        </div>
         <div class="filter-group"><label>代码组</label><select id="dcCodeGroup"><option value="">全部</option>${groupOpts}</select></div>
         ${FilterActions.render({ pageId: 'defect-code', scope: "DefectCode", onExport: "exportData" })}
       </div>`;
+  },
+
+  // 目录类型多选下拉：勾选框写入隐藏字段（逗号分隔），并刷新按钮摘要
+  _syncTypeFilter() {
+    const v = [];
+    document.querySelectorAll('#dcTypePanel input[type="checkbox"]:checked').forEach(cb => v.push(cb.value));
+    const e = document.getElementById('dcCatalogType');
+    if (e) e.value = v.join(',');
+    this._syncTypeSummary();
+  },
+
+  _toggleAllTypes(on) {
+    document.querySelectorAll('#dcTypePanel input[type="checkbox"]').forEach(cb => { cb.checked = on; });
+    this._syncTypeFilter();
+  },
+
+  // 按钮摘要：全选显示「全部（N）」；1~2 个列名称，更多则「首个 等 N 个」
+  _syncTypeSummary() {
+    const picked = DC_CATALOG_TYPES.filter(t => {
+      const cb = document.querySelector('#dcTypePanel input[type="checkbox"][value="' + t.code + '"]');
+      return cb && cb.checked;
+    });
+    const sum = document.getElementById('dcTypeSum');
+    if (sum) {
+      let text;
+      if (picked.length === DC_CATALOG_TYPES.length) text = '全部（' + DC_CATALOG_TYPES.length + '）';
+      else if (picked.length === 0) text = '请选择目录类型';
+      else if (picked.length <= 2) text = picked.map(t => t.text).join('、');
+      else text = picked[0].text + ' 等 ' + picked.length + ' 个';
+      sum.textContent = text;
+      sum.classList.toggle('dc-type-empty', picked.length === 0);
+    }
+    const cnt = document.getElementById('dcTypeCount');
+    if (cnt) cnt.textContent = '已选 ' + picked.length;
+  },
+
+  // 展开/收起勾选面板
+  toggleTypePanel(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const p = document.getElementById('dcTypePanel');
+    if (!p) return;
+    const willOpen = p.style.display === 'none';
+    p.style.display = willOpen ? 'block' : 'none';
+    if (willOpen) this._bindTypeOutside();
+    else this._closeTypePanel();
+  },
+
+  _closeTypePanel() {
+    const p = document.getElementById('dcTypePanel');
+    if (p) p.style.display = 'none';
+    if (this._typeOutside) {
+      document.removeEventListener('click', this._typeOutside);
+      this._typeOutside = null;
+    }
+  },
+
+  // 点面板外任意处收起（延迟绑定，避免本次点击立刻触发关闭）
+  _bindTypeOutside() {
+    if (this._typeOutside) return;
+    const self = this;
+    this._typeOutside = function (ev) {
+      const box = document.getElementById('dcTypeBox');
+      if (box && box.contains && box.contains(ev.target)) return;
+      self._closeTypePanel();
+    };
+    setTimeout(() => document.addEventListener('click', this._typeOutside), 0);
+  },
+
+  // 把隐藏字段的值反向同步到勾选框 + 按钮摘要。
+  // 空值（含查询变式回填的空条件、历史遗留的空选择）一律回退为「全选质量相关目录类型」，
+  // 保证用户一进入目录类型管理页就默认勾选全部质量相关目录类型。
+  _syncTypeChecks() {
+    let v = this._val('dcCatalogType');
+    if (!v) {
+      v = DC_CATALOG_TYPES.map(t => t.code).join(',');
+      const e = document.getElementById('dcCatalogType');
+      if (e) e.value = v;
+    }
+    const arr = v.split(',');
+    document.querySelectorAll('#dcTypePanel input[type="checkbox"]').forEach(cb => {
+      cb.checked = arr.indexOf(cb.value) !== -1;
+    });
+    this._syncTypeSummary();
   },
 
   _val(id) {
@@ -233,9 +364,10 @@ const DefectCode = {
   },
 
   resetFilter() {
-    ['dcCatalogType', 'dcCodeGroup'].forEach(id => {
-      const e = document.getElementById(id); if (e) e.value = '';
-    });
+    const all = DC_CATALOG_TYPES.map(t => t.code).join(',');
+    const typeEl = document.getElementById('dcCatalogType'); if (typeEl) typeEl.value = all;
+    const groupEl = document.getElementById('dcCodeGroup'); if (groupEl) groupEl.value = '';
+    this._syncTypeChecks();
     this.search();
     if (window.QueryVariant) QueryVariant.resetSelection('defect-code');
   },
@@ -259,11 +391,11 @@ const DefectCode = {
   },
 
   renderTable() {
-    const type = this._val('dcCatalogType');
+    const types = this._val('dcCatalogType').split(',').filter(Boolean);
     const group = this._val('dcCodeGroup');
 
     this.filtered = this._baseRows().filter(r => {
-      if (type && r.catalogType !== type) return false;
+      if (types.length && types.indexOf(r.catalogType) === -1) return false;
       if (group && r.codeGroup !== group) return false;
       return true;
     });
@@ -290,7 +422,7 @@ const DefectCode = {
       ? page.map((r, i) => this.renderRow(r, spans[i])).join('')
       : `<tr><td colspan="6" class="empty-cell">暂无符合条件的目录记录</td></tr>`;
 
-    el.innerHTML = `<table class="data-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    el.innerHTML = `<table class="data-table qm-list"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   },
 
   // 当前页内计算合并跨度：目录类型 / 目录类型描述 / 代码组 / 代码组描述 四列
@@ -334,7 +466,7 @@ const DefectCode = {
       ${cell(span.typeText, esc(r.catalogTypeText), '')}
       ${cell(span.group, esc(r.codeGroup), 'font-family:monospace;font-size:12px;font-weight:600;')}
       ${cell(span.groupText, esc(r.codeGroupText), '')}
-      <td style="font-family:monospace;font-size:12px;font-weight:600;color:#1E3A5F;">${esc(r.code)}</td>
+      <td style="font-family:monospace;font-size:12px;font-weight:600;">${esc(r.code)}</td>
       <td>${esc(r.codeText)}</td>
     </tr>`;
   },
@@ -383,6 +515,7 @@ if (window.QueryVariant) {
     labels: {
       dcCatalogType: '目录类型', dcCodeGroup: '代码组'
     },
+    onRestore: function () { DefectCode._syncTypeChecks(); },
     onApply: function () { DefectCode.search(); }
   });
 }

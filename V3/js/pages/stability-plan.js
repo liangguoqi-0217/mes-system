@@ -553,8 +553,7 @@ const StabilityPlan = {
         scope: 'StabilityPlan',
         onExport: 'exportData',
         onMore: 'toggleMore',
-        moreOpen: this.moreOpen,
-        extra: [{ text: '列设置', cls: 'btn btn-sm btn-outline', onclick: "ColumnPrefs.open('stability-plan')" }]
+        moreOpen: this.moreOpen
       })}
     </div>`;
   },
@@ -611,7 +610,7 @@ const StabilityPlan = {
     const start = pg.stat.start;
     const rows = pg.rows;
 
-    el.innerHTML = `<table class="data-table" style="min-width:1480px;">
+    el.innerHTML = `<table class="data-table qm-list" style="min-width:1480px;">
       <thead><tr>
         <th style="width:50px;">序号</th>
         <th style="width:140px;">研究编号</th>
@@ -646,23 +645,23 @@ const StabilityPlan = {
     if (np) {
       const d = _diffDays(np.point.planDate, today);
       let extra = '';
-      if (d < 0) extra = `<div style="color:#dc2626;font-size:11px;">已超期 ${-d} 天</div>`;
-      else if (d <= 30) extra = `<div style="color:#b45309;font-size:11px;">${d} 天后</div>`;
+      if (d < 0) extra = `<div style="color:#dc2626;font-size:12px;">已超期 ${-d} 天</div>`;
+      else if (d <= 30) extra = `<div style="color:#b45309;font-size:12px;">${d} 天后</div>`;
       nextHtml = `<span style="font-size:12px;">${np.point.month} 月 · ${esc(np.point.planDate)}</span>${extra}`;
     }
 
     return `<tr>
       <td style="color:var(--text-muted);font-size:12px;">${seq}</td>
       <td style="font-family:monospace;font-size:12px;font-weight:600;color:#1E3A5F;">${esc(s.no)}
-        ${s.protocolNo ? `<div style="font-family:inherit;font-weight:400;font-size:11px;color:var(--text-muted);">${esc(s.protocolNo)}${this.batchLabel(s) ? ' · ' + this.batchLabel(s) : ''}</div>` : ''}</td>
+        ${s.protocolNo ? `<div style="font-family:inherit;font-weight:400;font-size:12px;color:var(--text-muted);">${esc(s.protocolNo)}${this.batchLabel(s) ? ' · ' + this.batchLabel(s) : ''}</div>` : ''}</td>
       <td style="font-size:13px;">${esc(s.name)}</td>
       <td><span class="badge ${tm.badge} badge-sm">${esc(tm.name)}</span></td>
       <td style="font-size:12px;">${esc(s.materialName)}
-        <div style="font-family:monospace;font-size:11px;color:var(--text-muted);">${esc(s.batchNo || '—')}</div></td>
+        <div style="font-family:monospace;font-size:12px;color:var(--text-muted);">${esc(s.batchNo || '—')}</div></td>
       <td style="font-size:12px;">${esc(s.plant)} ${esc(this.plantName(s.plant))}</td>
       <td>${condHtml}</td>
       <td style="font-size:12px;">${pg.total ? `${pg.done}/${pg.total} 点` : '<span style="color:var(--text-muted);">未启动</span>'}
-        ${pg.over ? `<div style="color:#dc2626;font-size:11px;">超期 ${pg.over} 点</div>` : ''}</td>
+        ${pg.over ? `<div style="color:#dc2626;font-size:12px;">超期 ${pg.over} 点</div>` : ''}</td>
       <td>${nextHtml}</td>
       <td><span class="badge ${sm.badge}">${esc(sm.name)}</span></td>
       <td><button class="btn btn-blue btn-sm" onclick="StabilityPlan.openDetail('${s.id}')">查看</button></td>
@@ -764,7 +763,7 @@ const StabilityPlan = {
       const mark = done ? '✓' : now ? '●' : i + 1;
       return `<div style="display:flex;align-items:center;flex:1;min-width:0;">
         <div style="display:flex;align-items:center;gap:8px;background:${bg};border:1px solid ${bd};border-radius:8px;padding:6px 12px;">
-          <span style="width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;background:${done ? '#22c55e' : now ? '#3b82f6' : '#cbd5e1'};">${mark}</span>
+          <span style="width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;background:${done ? '#22c55e' : now ? '#3b82f6' : '#cbd5e1'};">${mark}</span>
           <span style="font-size:12px;font-weight:600;color:${fg};">${st.name}${now && s.status === 'SUSPENDED' ? '（已停用）' : ''}</span>
         </div>
         ${i < steps.length - 1 ? '<div style="flex:1;height:1px;background:#e5e7eb;margin:0 6px;"></div>' : ''}
@@ -840,7 +839,7 @@ const StabilityPlan = {
       const st = this.pointStatus(s, c, p);
       const meta = this.pointMeta(st);
       const color = st === 'OVERDUE' ? '#dc2626' : st === 'DUE' ? '#2563eb' : st === 'DONE' ? '#15803d' : st === 'TESTING' ? '#7c3aed' : '#94a3b8';
-      return `<span title="${esc(meta.name)} · ${esc(p.planDate)}" style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e5e7eb;border-radius:12px;padding:2px 8px;font-size:11px;color:${color};background:#fff;">
+      return `<span title="${esc(meta.name)} · ${esc(p.planDate)}" style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e5e7eb;border-radius:12px;padding:2px 8px;font-size:12px;color:${color};background:#fff;">
         ${p.month} 月${st === 'DONE' ? ' ✓' : st === 'OVERDUE' ? ' !' : st === 'TESTING' ? ' ⋯' : ''}
       </span>`;
     }).join('');
@@ -941,14 +940,14 @@ const StabilityPlan = {
         <td style="font-size:12px;">${esc(this.condName(r.c.code))}</td>
         <td style="font-size:12px;font-weight:600;">${r.p.month} 月</td>
         <td style="font-size:12px;">${esc(r.p.planDate)}</td>
-        <td style="font-size:11px;color:var(--text-muted);">${esc(winEnd)}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${esc(winEnd)}</td>
         <td><span class="badge ${meta.badge} badge-sm">${esc(meta.name)}</span></td>
         <td style="font-size:12px;">${esc(r.p.date || '—')}</td>
         <td style="font-family:monospace;font-size:12px;">${r.p.batchId
           ? `<a href="javascript:void(0)" style="color:#2563eb;" onclick="InspectionBatch.openDetail('${r.p.batchId}')" title="打开检验批详情">${esc(r.p.batch)}</a>`
           : esc(r.p.batch || '—')}${r.p.outboundDoc ? '<br><span style="font-size:10px;color:var(--text-muted);">出库凭证 ' + esc(r.p.outboundDoc) + '</span>' : ''}</td>
         <td>${verdict}</td>
-        <td style="font-size:11px;color:var(--text-muted);max-width:200px;">${esc(r.p.note || '')}</td>
+        <td style="font-size:12px;color:var(--text-muted);max-width:200px;">${esc(r.p.note || '')}</td>
         <td><div class="table-actions">${acts}</div></td>
       </tr>`;
     }).join('');
@@ -1685,23 +1684,16 @@ const StabilityPlan = {
 
   openCreate() {
     const cards = [
-      { title: '空白新建', emoji: '📝', desc: '手工填写研究信息与条件<br>适用于计划外研究、强制降解试验',
-        call: 'StabilityPlan.openCreateForm("blank")', bg: 'linear-gradient(135deg,#f8fafc,#f1f5f9)', border: '#cbd5e1', hover: '#64748b', titleColor: '#334155' },
-      { title: '从方案模板', emoji: '📋', desc: '按剂型模板带出条件、时间点与检验项目<br>适用于常规持续稳定性考察',
-        call: 'StabilityPlan.openTemplatePick()', bg: 'linear-gradient(135deg,#eff6ff,#dbeafe)', border: '#bfdbfe', hover: '#3b82f6', titleColor: '#1e40af' },
-      { title: '从往期研究复制', emoji: '🔁', desc: '复制既往研究的方案结构<br>仅带出条件与时间点，不带结果',
-        call: 'StabilityPlan.openCopyPick()', bg: 'linear-gradient(135deg,#f5f3ff,#ede9fe)', border: '#ddd6fe', hover: '#8b5cf6', titleColor: '#5b21b6' },
-      { title: '从年度考察计划', emoji: '📅', desc: '按年度计划带出品种与批次<br>批量生成当年持续考察研究',
-        call: 'StabilityPlan.openAnnualPick()', bg: 'linear-gradient(135deg,#ecfdf5,#d1fae5)', border: '#a7f3d0', hover: '#10b981', titleColor: '#065f46' }
+      { ico: 'filePlus', title: '空白新建', desc: '手工填写研究信息与条件', call: 'StabilityPlan.openCreateForm("blank")' },
+      { ico: 'clipboard', title: '从方案模板', desc: '按剂型模板带出条件、时间点与检验项目', call: 'StabilityPlan.openTemplatePick()' },
+      { ico: 'copy', title: '从往期研究复制', desc: '复制既往研究的方案结构', call: 'StabilityPlan.openCopyPick()' },
+      { ico: 'calendar', title: '从年度考察计划', desc: '按年度计划带出品种与批次', call: 'StabilityPlan.openAnnualPick()' }
     ];
     const card = c => `
-      <div onclick="closeModal();${c.call}"
-        style="background:${c.bg};border:1.5px solid ${c.border};border-radius:12px;padding:22px 14px;cursor:pointer;transition:all .22s;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;"
-        onmouseenter="this.style.borderColor='${c.hover}';this.style.transform='translateY(-2px)'"
-        onmouseleave="this.style.borderColor='${c.border}';this.style.transform='translateY(0)'">
-        <div style="font-size:36px;margin-bottom:8px;">${c.emoji}</div>
-        <div style="font-size:15px;font-weight:700;color:${c.titleColor};margin-bottom:6px;">${c.title}</div>
-        <div style="font-size:12px;color:#4b5563;line-height:1.5;">${c.desc}</div>
+      <div class="qm-create-card" onclick="closeModal();${c.call}">
+        <div class="qm-create-ico">${icon(c.ico, 30)}</div>
+        <div class="qm-create-title">${c.title}</div>
+        <div class="qm-create-desc">${c.desc}</div>
       </div>`;
 
     showModal('选择创建方式', `<div style="padding:8px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;">${cards.map(card).join('')}</div>`,
@@ -1749,7 +1741,7 @@ const StabilityPlan = {
         <td style="font-family:monospace;font-size:12px;">${esc(a.id)}</td>
         <td style="font-size:12px;">${esc(a.year)}</td>
         <td style="font-size:12px;">${esc(a.materialName)}
-          <div style="font-family:monospace;font-size:11px;color:var(--text-muted);">${esc(a.materialCode)}</div></td>
+          <div style="font-family:monospace;font-size:12px;color:var(--text-muted);">${esc(a.materialCode)}</div></td>
         <td style="font-size:12px;">${esc(a.plant)} ${esc(this.plantName(a.plant))}</td>
         <td style="font-size:12px;">${a.batchCount} 批${done ? `<span style="color:var(--text-muted);">（已立 ${done}）</span>` : ''}</td>
         <td><button class="btn btn-primary btn-sm" onclick="closeModal();StabilityPlan.openCreateForm('annual','${a.id}')">立项第 ${done + 1} 批</button></td>
@@ -1970,26 +1962,5 @@ if (window.SampleLocations) {
       });
     });
     return out;
-  });
-}
-
-// 列偏好注册（2026-12-07）
-if (window.ColumnPrefs) {
-  ColumnPrefs.register('stability-plan', {
-    name: '稳定性研究', wrapper: 'spTableWrapper',
-    cols: [
-      { key: 'seq', i: 1, label: '序号' },
-      { key: 'studyNo', i: 2, label: '研究编号', locked: true },
-      { key: 'name', i: 3, label: '研究名称' },
-      { key: 'type', i: 4, label: '类型' },
-      { key: 'material', i: 5, label: '物料 / 批次' },
-      { key: 'plant', i: 6, label: '工厂' },
-      { key: 'conds', i: 7, label: '考察条件' },
-      { key: 'progress', i: 8, label: '进度' },
-      { key: 'nextPoint', i: 9, label: '下一时间点' },
-      { key: 'status', i: 10, label: '状态' },
-      { key: 'ops', i: 11, label: '操作', locked: true }
-    ],
-    defaultHidden: ['seq']
   });
 }

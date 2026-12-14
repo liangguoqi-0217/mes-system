@@ -155,7 +155,7 @@ const MfOrder = {
 
     if(this.formTab==='extra'){
       html+=`<div class="section-title">附件</div>
-        <div style="padding:12px;border:1px dashed var(--border);border-radius:6px;">${(d.attachments||[]).length?d.attachments.map(a=>`<div style="padding:2px 0;color:var(--primary-lighter);font-size:12px;">📎 ${esc(a)}</div>`).join(''):'<span style="color:var(--text-muted);font-size:12px;">暂无附件</span>'}</div>
+        <div style="padding:12px;border:1px dashed var(--border);border-radius:6px;">${(d.attachments||[]).length?d.attachments.map(a=>`<div style="padding:2px 0;color:var(--primary-lighter);font-size:12px;">${icon('paperclip', 12)} ${esc(a)}</div>`).join(''):'<span style="color:var(--text-muted);font-size:12px;">暂无附件</span>'}</div>
         <div class="section-title" style="margin-top:16px;">备注</div>
         <textarea rows="3" style="width:100%;" ${isView?'disabled':''}>${esc(d.remark||'')}</textarea>
         ${d.settlement?`<div class="section-title" style="margin-top:16px;">结算信息</div>

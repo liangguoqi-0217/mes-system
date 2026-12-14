@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>QA / QC 线下业务全景图</title>
+<style>
+  :root{
+    --navy:#1E3A5F; --navy-2:#2C5282; --navy-soft:#EAF0F7; --navy-line:#C7D6E6;
+    --ink:#1F2937; --muted:#64748B; --line:#DCE2E9; --paper:#FFFFFF; --bg:#F8FAFC;
+    --off:#EEF1F4; --off-ink:#7B8794; --ok:#2F855A; --bad:#B83232;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased}
+  body{display:flex;flex-direction:column;align-items:center;padding:24px 0}
+  .sheet{width:1800px;min-height:1160px;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:46px 54px 50px;margin-bottom:28px;box-shadow:0 2px 14px rgba(30,58,95,.06);position:relative;overflow:hidden}
+  body[data-page="1"] .sheet:not(#p1),body[data-page="2"] .sheet:not(#p2),body[data-page="3"] .sheet:not(#p3),body[data-page="4"] .sheet:not(#p4){display:none}
+  .sheet::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--navy)}
+  .eyebrow{font-size:14px;letter-spacing:2px;color:var(--navy-2);font-weight:700;margin-bottom:8px}
+  h1{font-size:40px;line-height:1.2;color:var(--navy);font-weight:700;letter-spacing:.5px}
+  .sub{margin-top:10px;font-size:16px;color:var(--muted)}
+  .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:18px;margin-bottom:26px}
+  .legend{display:flex;gap:20px;align-items:center;font-size:13px;color:var(--muted);padding-top:8px}
+  .lg{display:flex;align-items:center;gap:8px}
+  .sw{width:22px;height:12px;border-radius:3px;background:var(--navy)}
+  .sw.off{background:var(--off);border:1px solid var(--line)}
+  .band{margin-bottom:22px}
+  .band-t{font-size:17px;font-weight:700;color:var(--navy);margin-bottom:12px;display:flex;align-items:center;gap:10px}
+  .band-t::before{content:"";width:4px;height:17px;background:var(--navy);border-radius:2px}
+  .drivers{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .driver{border:1px solid var(--navy-line);background:var(--navy-soft);border-radius:8px;padding:16px 18px}
+  .driver .dt{font-size:17px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:10px}
+  .driver .dd{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.6}
+  .panels{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+  .panel{border:1px solid var(--navy-line);border-radius:10px;padding:18px;background:#FCFDFE}
+  .panel-h{font-size:20px;font-weight:700;color:var(--navy);padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+  .panel-h span{font-size:13px;font-weight:400;color:var(--muted);margin-left:auto}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{border:1px solid var(--line);border-radius:8px;background:#fff;padding:16px 15px 14px;min-height:156px}
+  .card.on{border-color:var(--navy-line);background:linear-gradient(180deg,#fff 0%,#F5F8FC 100%)}
+  .card .ct{font-size:16px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:9px;margin-bottom:11px}
+  .ico{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--navy)}
+  .card.off .ico{color:var(--off-ink)}
+  .card ul{list-style:none}
+  .card li{font-size:13.5px;line-height:1.85;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.on li{color:#40536B}
+  .systems{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .sys{border:1px solid var(--navy-line);border-radius:8px;padding:16px 18px;background:var(--navy);color:#fff;min-height:106px}
+  .sys.off{background:var(--off);border-color:var(--line);color:var(--off-ink)}
+  .sys .st{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .sys .sd{font-size:13.5px;line-height:1.7;opacity:.9}
+  .base{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px 20px;display:flex;gap:26px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+  .base b{color:var(--navy);font-weight:700}
+  .base .sep{width:1px;height:22px;background:var(--line)}
+
+  /* 泳道图 */
+  .phasebar{display:grid;grid-template-columns:132px repeat(9,1fr);gap:8px;margin-bottom:12px;align-items:center}
+  .phase{background:var(--navy);color:#fff;text-align:center;border-radius:5px;padding:10px 4px;font-size:14px;font-weight:700;position:relative}
+  .phase i{font-style:normal;font-size:11px;opacity:.75;margin-right:5px}
+  .lane-grid{display:grid;grid-template-columns:132px repeat(9,1fr);column-gap:8px;row-gap:8px}
+  .lane-h{background:var(--navy-soft);border:1px solid var(--navy-line);border-radius:6px;padding:10px 11px;display:flex;flex-direction:column;justify-content:center}
+  .lane-h b{font-size:14px;color:var(--navy)}
+  .lane-h small{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .cell{position:relative;min-height:66px;display:flex;align-items:center}
+  .cell::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#E6EBF1}
+  .node{position:relative;background:#fff;border:1px solid var(--navy-line);border-left:3px solid var(--navy);border-radius:5px;padding:8px 10px;width:100%;font-size:12.5px;line-height:1.5;color:var(--ink);z-index:1;box-shadow:0 1px 3px rgba(30,58,95,.05)}
+  .node small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
+  .node.off{border-color:var(--line);border-left-color:#AAB4C0;background:var(--off);color:var(--off-ink)}
+  .node.off small{color:var(--off-ink)}
+  .node.hi{background:var(--navy-soft)}
+  .ctrl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+  .ctrl .cb{border:1px solid var(--line);border-top:3px solid var(--navy);border-radius:6px;padding:14px 17px;background:#FCFDFE}
+  .ctrl .cb b{font-size:15px;color:var(--navy)}
+  .ctrl .cb p{font-size:13px;color:var(--muted);line-height:1.75;margin-top:7px}
+  .foot{margin-top:18px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+
+  /* 主链+控制点 */
+  .chain{display:grid;gap:10px;margin-bottom:8px}
+  .chain.c5{grid-template-columns:repeat(5,1fr)}
+  .chain.c6{grid-template-columns:repeat(6,1fr)}
+  .chain.c7{grid-template-columns:repeat(7,1fr)}
+  .step{position:relative;border:1px solid var(--navy-line);border-radius:8px;background:#fff;padding:15px 16px 14px;min-height:112px}
+  .step::after{content:"→";position:absolute;right:-12px;top:42%;font-size:20px;color:var(--navy);z-index:2;font-weight:700}
+  .step:last-child::after{display:none}
+  .step .sn{font-size:11px;color:var(--navy-2);font-weight:700;letter-spacing:1px}
+  .step .st{font-size:16px;font-weight:700;color:var(--navy);margin:5px 0 8px;display:flex;align-items:center;gap:8px}
+  .step .sd{font-size:12.5px;color:var(--muted);line-height:1.65}
+  .cp{display:grid;gap:10px;margin-top:10px}
+  .cp.c5{grid-template-columns:repeat(5,1fr)}
+  .cp.c6{grid-template-columns:repeat(6,1fr)}
+  .cp.c7{grid-template-columns:repeat(7,1fr)}
+  .cp .cpi{border-left:2px solid var(--navy-line);padding:4px 0 4px 11px;font-size:12.5px;color:var(--muted);line-height:1.6;min-height:58px}
+  .cp .cpi b{color:var(--ink);font-weight:700}
+  .divider{height:1px;background:var(--line);margin:26px 0}
+  .pill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:3px;background:var(--navy-soft);color:var(--navy);font-weight:700;margin-left:6px}
+  .pill.ok{background:#E7F3EC;color:var(--ok)}
+  .pill.bad{background:#FBEaea;color:var(--bad)}
+  .pill.off{background:var(--off);color:var(--off-ink)}
+  .boundary{margin-top:24px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px 20px;display:flex;gap:18px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.75}
+  .boundary b{color:var(--navy);flex:none}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;background:var(--navy);color:#fff;margin-right:6px}
+  .tag.off{background:#AAB4C0}
+  body[data-page="3"] .sheet,body[data-page="4"] .sheet{min-height:860px}
+</style>
+</head>
+<body data-page="1">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.9-7 9-4-1.1-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5a3 3 0 0 1 0 6M18 14c2 .9 3 2.7 3 5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 2M18 15a7 7 0 0 1-12 2l-2-2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7 16l4-5 3 3 5-7"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+</svg>
+
+<!-- ==================== 1 全景总览 ==================== -->
+<section class="sheet" id="p1">
+  <div class="hd">
+    <div>
+      <div class="eyebrow">陕西步长 · 质量部</div>
+      <h1>QA / QC 线下业务全景图</h1>
+      <div class="sub">质量部日常业务域与系统承接边界 · 深蓝 = MES / SAP 数据链承接，浅灰 = 线下纸质 / DMS / 硬件不碰</div>
+    </div>
+    <div class="legend">
+      <div class="lg"><span class="sw"></span>系统承接</div>
+      <div class="lg"><span class="sw off"></span>线下 / 不承接</div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-t">业务目标</div>
+    <div class="drivers">
+      <div class="driver"><div class="dt"><svg class="ico"><use href="#i-shield"/></svg>合规符合</div><div class="dd">GMP · 药典 · ICH · 注册标准</div></div>
+      <div class="driver"><div class="dt"><svg class="ico"><use href="#i-check"/></svg>数据完整性</div><div class="dd">ALCOA+ · 全过程可追溯</div></div>
+      <div class="driver"><div class="dt"><svg class="ico"><use href="#i-box"/></svg>产品放行</div><div class="dd">原辅料 → 中间品 → 成品</div></div>
+      <div class="driver"><div class="dt"><svg class="ico"><use href="#i-truck"/></svg>供应链质量</div><div class="dd">供应商准入 · COA · 审计</div></div>
+      <div class="driver"><div class="dt"><svg class="ico"><use href="#i-refresh"/></svg>持续改进</div><div class="dd">CAPA · 年度质量回顾</div></div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-t">业务能力域</div>
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-h"><svg class="ico"><use href="#i-flask"/></svg>QC 质量控制<span>检验 · 判定 · 样品 · 资源</span></div>
+        <div class="cards">
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-flask"/></svg>检验主链</div><ul><li>请验 · 取样 · 收样编号</li><li>分样 · 检验 · 复核</li><li>报告 · 签批 · 评价放行</li></ul></div>
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-box"/></svg>样品与留样</div><ul><li>收样发放 · 留样登记</li><li>月度观察任务</li><li>到期销毁 551 过账</li></ul></div>
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-calendar"/></svg>稳定性考察</div><ul><li>年度计划 · 研究立项</li><li>入箱 · 时间点取样</li><li>趋势与报告</li></ul></div>
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-check"/></svg>检验判定</div><ul><li>结果录入 · 定性定量判定</li><li>使用决策（仅记录）</li><li>OOS / OOT 标记</li></ul></div>
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-db"/></svg>检验支撑</div><ul><li>MIC · 检验方法</li><li>取样程序 · 留样规则</li><li>目录代码组</li></ul></div>
+          <div class="card off"><div class="ct"><svg class="ico"><use href="#i-alert"/></svg>资源与仪器</div><ul><li>试剂耗材对照品进销存</li><li>仪器计量 · 谱图抄录</li><li>自动采集 / 备份（硬件不碰）</li></ul></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><svg class="ico"><use href="#i-shield"/></svg>QA 质量保证<span>体系 · 管控 · 放行 · 改进</span></div>
+        <div class="cards">
+          <div class="card off"><div class="ct"><svg class="ico"><use href="#i-file"/></svg>文件与记录</div><ul><li>SOP · 受控发放</li><li>版本管理 · 旧版回收</li><li>档案借阅（DMS 范畴）</li></ul></div>
+          <div class="card off"><div class="ct"><svg class="ico"><use href="#i-check"/></svg>验证与确认</div><ul><li>URS / IQ / OQ / PQ</li><li>CSV 计算机化系统验证</li><li>上线前必须完成</li></ul></div>
+          <div class="card"><div class="ct"><svg class="ico"><use href="#i-refresh"/></svg>变更与偏差</div><ul><li>变更申请 · 影响评估</li><li>偏差审批 · 整改跟踪</li><li>调查内容留线下</li></ul></div>
+          <div class="card on"><div class="ct"><svg class="ico"><use href="#i-refresh"/></svg>CAPA 与改进</div><ul><li>缺陷登记 · 分派</li><li>责任部门自更新进度</li><li>关闭归档</li></ul></div>
+          <div class="card"><div class="ct"><svg class="ico"><use href="#i-truck"/></svg>供应商与委托</div><ul><li>准入 · 审计 · 评级</li><li>COA 上传与自助打印</li><li>委托检验</li></ul></div>
+          <div class="card"><div class="ct"><svg class="ico"><use href="#i-lock"/></svg>放行与体系</div><ul><li>批放行 · 中间品提前放行</li><li>APR / PQR · 培训</li><li>自检迎审 · 投诉召回</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-t">系统支撑层</div>
+    <div class="systems">
+      <div class="sys"><div class="st"><svg class="ico"><use href="#i-db"/></svg>MES QM</div><div class="sd">检验批 · 取样过账 · 稳定性 · 留样记录 · 质量通知单 · 质量主数据</div></div>
+      <div class="sys"><div class="st"><svg class="ico"><use href="#i-link"/></svg>SAP QM</div><div class="sd">检验批申请 · 331 / 311 凭证 · 结果归档 · 使用决策 · 批特性</div></div>
+      <div class="sys off"><div class="st"><svg class="ico"><use href="#i-file"/></svg>DMS / 文件体系</div><div class="sd">受控空白模板 · SOP · 档案 · 发放台账（本期不承接）</div></div>
+      <div class="sys off"><div class="st"><svg class="ico"><use href="#i-alert"/></svg>外部与硬件</div><div class="sd">法规源 NMPA / 药典 / CDE · 仪器采集 · 温湿度探头（不碰）</div></div>
+    </div>
+  </div>
+
+  <div class="base">
+    <span><b>主数据</b> 物料 · 供应商 · MIC · 检验方法 · 代码目录</span><span class="sep"></span>
+    <span><b>集成</b> MES ↔ SAP 双向：申请 / 过账 / 结果回写</span><span class="sep"></span>
+    <span><b>合规</b> 电子签名 · 审计追踪 · 账号权限（界面级）</span><span class="sep"></span>
+    <span><b>边界</b> 管数据不管文件，管结果不管仪器</span>
+  </div>
+</section>
+
+<!-- ==================== 2 QC 检验主链 ==================== -->
+<section class="sheet" id="p2">
+  <div class="hd">
+    <div>
+      <div class="eyebrow">专题一 · QC 质量控制</div>
+      <h1>QC 检验主链：请验 → 放行</h1>
+      <div class="sub">8 类样品 · 8 条角色泳道 · 深蓝 = MES / SAP 系统节点，浅灰 = 线下纸质节点</div>
+    </div>
+    <div class="legend"><div class="lg"><span class="sw"></span>系统节点</div><div class="lg"><span class="sw off"></span>线下节点</div></div>
+  </div>
+
+  <div class="phasebar">
+    <div></div>
+    <div class="phase"><i>01</i>请验</div><div class="phase"><i>02</i>取样</div><div class="phase"><i>03</i>收样编号</div><div class="phase"><i>04</i>分样发记录</div><div class="phase"><i>05</i>检验</div><div class="phase"><i>06</i>复核</div><div class="phase"><i>07</i>报告签批</div><div class="phase"><i>08</i>评价放行</div><div class="phase"><i>09</i>留样 / 销毁</div>
+  </div>
+
+  <div class="lane-grid">
+    <div class="lane-h"><b>请验方</b><small>物流部 / 生产车间</small></div>
+    <div class="cell"><div class="node off">请验单<small>LD-R-020（00）</small></div></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node off">接收放行结论<small>合格 / 让步 / 拒收</small></div></div>
+    <div class="cell"></div>
+
+    <div class="lane-h"><b>取样方</b><small>QC取样员 / 车间质量员 / 供应商</small></div>
+    <div class="cell"></div>
+    <div class="cell"><div class="node hi">取样<small>原辅料 · 中药材 · 内包材 · 工艺用水<br>中间品 / 成品由车间质量员取样</small></div></div>
+    <div class="cell"><div class="node off">委托取样<small>供应商取样，样品箱随货</small></div></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+
+    <div class="lane-h"><b>样品管理员</b><small>收样 · 编号 · 发放</small></div>
+    <div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node hi">收样 · 编号 · 标签<small>内部批号 + 样品序号</small></div></div>
+    <div class="cell"><div class="node off">样品发放<small>一袋一标签</small></div></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+
+    <div class="lane-h"><b>检验班组长</b><small>分样 · 记录发放</small></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node off">分样 · 记录发放<small>ZSX-SOP-QC 取样 / 记录规程</small></div></div>
+    <div class="cell"><div class="node off">任务分配<small>理化 / 微生物 / 仪器</small></div></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+
+    <div class="lane-h"><b>检验员</b><small>理化 / 微生物 / 仪器</small></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node hi">结果录入<small>MIC 定性 / 定量判定 · 一袋一结果</small></div></div>
+    <div class="cell"><div class="node off">原始记录<small>纸质记录 · 手工计算</small></div></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+
+    <div class="lane-h"><b>复核与签发</b><small>复核人 · 主管 · 部门经理</small></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node off">结果复核<small>双人复核 · 签名链</small></div></div>
+    <div class="cell"><div class="node hi">报告签发<small>报告单电子化发放 · 自助打印</small></div></div>
+    <div class="cell"></div><div class="cell"></div>
+
+    <div class="lane-h"><b>QA / 放行</b><small>库房质量员 · 质量管理员</small></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node hi">评价放行<small>使用决策 · 可部分提前放行</small></div></div>
+    <div class="cell"></div>
+
+    <div class="lane-h"><b>留样与销毁</b><small>留样管理员 · 样品管理员</small></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"><div class="node hi">留样登记 → 观察 → 销毁<small>311 转储 · 551 过账</small></div></div>
+  </div>
+
+  <div class="ctrl">
+    <div class="cb"><b>取样规则</b><p>n≤3 逐件；4≤n≤300 取 √n+1；n&gt;300 取 √n/2+1。中药材、外包材另有规则；取样顺序：内包材 → 辅料 → 原料药，换品种换套袖手套。</p></div>
+    <div class="cb"><b>时限与流转</b><p>工艺用水先微生物后理化，取样到检验 ≤8h，超 2h 冷藏且 ≤24h；验证类 / 均一性检验启用 SAP 物理样品检验点，一袋一结果。</p></div>
+    <div class="cb"><b>管控要点</b><p>受控记录发放 · 双人复核 · 电子签名链 · OOS / OOT 仅作标记（不做调查单）；取样 331 消耗出账 + 311 留样转储。</p></div>
+  </div>
+  <div class="foot">说明：中间产品、成品取样由车间质量员执行（QA 授权），非 QC 取样员；快检（如水分当天出结果）通过电子签名链 + 报告当天出实现。</div>
+</section>
+
+<!-- ==================== 3 稳定性与留样 ==================== -->
+<section class="sheet" id="p3">
+  <div class="hd">
+    <div>
+      <div class="eyebrow">专题二 · 稳定性与留样</div>
+      <h1>稳定性考察与留样管理</h1>
+      <div class="sub">计划 → 时间点 → 检验批 → 趋势；留样登记 → 观察 → 异常升级 → 销毁</div>
+    </div>
+    <div class="legend"><div class="lg"><span class="sw"></span>数据链承接</div><div class="lg"><span class="sw off"></span>线下实物 / 硬件</div></div>
+  </div>
+
+  <div class="band-t">主链一：稳定性考察</div>
+  <div class="chain c6">
+    <div class="step"><div class="sn">01</div><div class="st"><svg class="ico"><use href="#i-calendar"/></svg>年度考察计划</div><div class="sd">品种 × 年度要求，计划批数 N；到期提醒</div></div>
+    <div class="step"><div class="sn">02</div><div class="st"><svg class="ico"><use href="#i-file"/></svg>研究立项</div><div class="sd">条件（长期 / 加速 / 中间 / 强制降解）→ 样品 + 时间点</div></div>
+    <div class="step"><div class="sn">03</div><div class="st"><svg class="ico"><use href="#i-box"/></svg>样品入箱</div><div class="sd">箱号 · 货位卡 · 房间→柜→层→盒位置树</div></div>
+    <div class="step"><div class="sn">04</div><div class="st"><svg class="ico"><use href="#i-truck"/></svg>到点取样出箱</div><div class="sd">生成 MES 出库凭证 + 真正创建检验批，时间点记 batchId</div></div>
+    <div class="step"><div class="sn">05</div><div class="st"><svg class="ico"><use href="#i-flask"/></svg>检验与决策回写</div><div class="sd">一袋一结果；使用决策自动回写 A→PASS / R→OOS</div></div>
+    <div class="step"><div class="sn">06</div><div class="st"><svg class="ico"><use href="#i-chart"/></svg>趋势与报告</div><div class="sd">合并数据源 · OOT / OOS 标记 · 5 类报告</div></div>
+  </div>
+  <div class="cp c6">
+    <div class="cpi"><b>攒批集中检验</b>：2~3 周内合并完成均合规</div>
+    <div class="cpi"><b>研究上下文</b>：研究号 / 条件 / 月份可跳回研究</div>
+    <div class="cpi"><b>不进库存账</b>：稳定性样品不纳入 SAP 库存</div>
+    <div class="cpi"><b>每袋一组 331+311</b>：5 袋 = 10 张凭证 / 5 次调用</div>
+    <div class="cpi"><b>点位映射</b>：内部批号 + 样品序号，引用验证方案编号</div>
+    <div class="cpi"><b>历史 + 真实结果</b>：getMergedResults() 合并读取</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="band-t">主链二：留样管理</div>
+  <div class="chain c5">
+    <div class="step"><div class="sn">01</div><div class="st"><svg class="ico"><use href="#i-truck"/></svg>取样留样</div><div class="sd">检验批取样弹窗 311 转储留样库位</div></div>
+    <div class="step"><div class="sn">02</div><div class="st"><svg class="ico"><use href="#i-box"/></svg>留样登记</div><div class="sd">留样记录 · 台账 · 位置 · 实物标签</div></div>
+    <div class="step"><div class="sn">03</div><div class="st"><svg class="ico"><use href="#i-calendar"/></svg>观察任务</div><div class="sd">每月观察任务，GMP 225 条年检</div></div>
+    <div class="step"><div class="sn">04</div><div class="st"><svg class="ico"><use href="#i-alert"/></svg>异常升级</div><div class="sd">质量通知单：留样异常 / 结果异常</div></div>
+    <div class="step"><div class="sn">05</div><div class="st"><svg class="ico"><use href="#i-check"/></svg>到期销毁</div><div class="sd">551 过账，留存审批与销毁记录</div></div>
+  </div>
+  <div class="cp c5">
+    <div class="cpi"><b>留样规则强校验</b>：不得低于规则值，置 0 需豁免理由</div>
+    <div class="cpi"><b>台账字段补齐</b>：发放量 / 剩余量 / 交接签字方可举证</div>
+    <div class="cpi"><b>一处三用通知单</b>：留样异常 / 研究抬头 / 结果异常</div>
+    <div class="cpi"><b>不建库存账、无借还</b>：实物靠手写标签</div>
+    <div class="cpi"><b>温湿度</b>：纸质打印 + 短信，手工录入演示</div>
+  </div>
+
+  <div class="boundary">
+    <b>系统边界</b>
+    <span><span class="tag">MES 承接</span>检验批 / 时间点 / 决策回写 / 趋势图 / 留样观察 / 质量通知单 / 551 过账　<span class="tag off">线下实物</span>手写标签 · 柜号翻找 · 扫码硬件未上 · 温湿度打印记录</span>
+  </div>
+</section>
+
+<!-- ==================== 4 QA 质量体系 ==================== -->
+<section class="sheet" id="p4">
+  <div class="hd">
+    <div>
+      <div class="eyebrow">专题三 · QA 质量保证</div>
+      <h1>QA 质量保证体系</h1>
+      <div class="sub">文件与体系 → 变更偏差 → CAPA → 放行 → 年度回顾，以及六类支撑域</div>
+    </div>
+    <div class="legend"><div class="lg"><span class="sw"></span>MES 轻量承接</div><div class="lg"><span class="sw off"></span>QA 文件体系 / 线下</div></div>
+  </div>
+
+  <div class="band-t">主链：体系运行闭环</div>
+  <div class="chain c7">
+    <div class="step"><div class="sn">01</div><div class="st"><svg class="ico"><use href="#i-file"/></svg>文件与 SOP</div><div class="sd">受控发放 · 版本管理 · 旧版回收 · 档案借阅</div></div>
+    <div class="step"><div class="sn">02</div><div class="st"><svg class="ico"><use href="#i-check"/></svg>验证与确认</div><div class="sd">URS / IQ / OQ / PQ · CSV 计算机化系统验证</div></div>
+    <div class="step"><div class="sn">03</div><div class="st"><svg class="ico"><use href="#i-refresh"/></svg>变更控制</div><div class="sd">申请 → 影响评估 → 审批 → 实施确认</div></div>
+    <div class="step"><div class="sn">04</div><div class="st"><svg class="ico"><use href="#i-alert"/></svg>偏差管理</div><div class="sd">线上审批 + 整改跟踪，调查内容留线下</div></div>
+    <div class="step"><div class="sn">05</div><div class="st"><svg class="ico"><use href="#i-refresh"/></svg>CAPA</div><div class="sd">缺陷登记 → 分派 → 自更新进度 → 关闭</div></div>
+    <div class="step"><div class="sn">06</div><div class="st"><svg class="ico"><use href="#i-lock"/></svg>产品放行</div><div class="sd">批记录审核 + 检验结果；高风险项提前放行</div></div>
+    <div class="step"><div class="sn">07</div><div class="st"><svg class="ico"><use href="#i-chart"/></svg>年度回顾</div><div class="sd">APR / PQR · 质量数据共建 · 法规情报</div></div>
+  </div>
+  <div class="cp c7">
+    <div class="cpi"><b>DMS 范畴</b>：空白模板受控发放约 100 份/月，MES 不碰版式</div>
+    <div class="cpi"><b>项目启动即同步规划</b>，不能上线后补，权重随 GxP 上升</div>
+    <div class="cpi"><b>变更联动</b>：物料 / 工艺 / 设备 / 系统变更均需评估放行影响</div>
+    <div class="cpi"><b>业务方抵触全流程线上化</b>，仅做审批 + 整改跟踪形态</div>
+    <div class="cpi"><b>轻量承接</b>：缺陷项登记 → 分派 → 责任部门自更新</div>
+    <div class="cpi"><b>使用决策仅作记录</b>，不挂库存、不触发过账</div>
+    <div class="cpi"><b>16:30 抓取法规</b>当日分发；追溯编号一致性为一级风险</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="band-t">支撑域</div>
+  <div class="cards" style="grid-template-columns:repeat(6,1fr)">
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-truck"/></svg>供应商质量</div><ul><li>准入制度</li><li>主数据管理</li><li>审计 · 评级</li><li>COA 审核</li></ul></div>
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-alert"/></svg>投诉与不良反应</div><ul><li>登记 · 调查</li><li>原因分析</li><li>反馈闭环</li></ul></div>
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-refresh"/></svg>召回管理</div><ul><li>召回决策</li><li>执行跟踪</li><li>总结报告</li></ul></div>
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-shield"/></svg>自检与迎审</div><ul><li>自检计划</li><li>缺陷整改</li><li>检查应对</li></ul></div>
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-users"/></svg>培训管理</div><ul><li>岗位培训</li><li>培训档案</li><li>资质确认</li></ul></div>
+    <div class="card"><div class="ct"><svg class="ico"><use href="#i-chart"/></svg>质量风险</div><ul><li>风险评估</li><li>质量数据共建</li><li>共享方案分歧预留</li></ul></div>
+  </div>
+
+  <div class="boundary">
+    <b>系统边界</b>
+    <span><span class="tag">MES 轻量承接</span>CAPA 分派跟踪 · 偏差审批跟踪 · 法规情报 · 使用决策记录　<span class="tag off">QA 文件体系</span>受控模板 · SOP · 档案（DMS / 纸质）　<span class="tag off">真系统必做</span>CSV 验证 · 追溯编号一致性治理</span>
+  </div>
+</section>
+
+<script>
+  var p = new URLSearchParams(location.search).get('p') || '1';
+  document.body.setAttribute('data-page', p);
+</script>
+</body>
+</html>
